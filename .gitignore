@@ -1,0 +1,26 @@
+# Dependencies & Build Outputs
+node_modules/
+dist/
+out/
+release/
+*.tsbuildinfo
+
+# Local SQLite Databases & User Data
+data/
+*.db
+*.db-shm
+*.db-wal
+.token-meter/
+desktop-meta.json
+collector-state.json
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+
+# Logs & OS Files
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db

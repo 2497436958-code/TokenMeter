@@ -1,0 +1,40 @@
+name: Bug Report
+description: 报告程序错误或日志解析异常 / Report a bug or log parser issue
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈问题！请勿在日志片段中粘贴您的设备密钥（`tm_dev_...`）或敏感对话内容。
+  - type: textarea
+    id: description
+    attributes:
+      label: 问题描述 / Description
+      description: 清晰描述发生了什么问题以及预期行为。
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤 / Steps to Reproduce
+      placeholder: |
+        1. 启动桌面端 / 运行 collector
+        2. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: 操作系统 / OS
+      options:
+        - Windows 10 / 11
+        - macOS
+        - Linux
+    validations:
+      required: true
+  - type: input
+    id: node_version
+    attributes:
+      label: Node.js & App 版本
+      placeholder: "例如: Node v24.x / TokenMeter v1.0.0"

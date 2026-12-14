@@ -1,0 +1,25 @@
+{
+  "name": "@token-meter/desktop",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "dist/main.js",
+  "scripts": {
+    "icons": "node scripts/generate-icons.mjs",
+    "build": "node scripts/generate-icons.mjs && tsc -p tsconfig.json && node -e \"require('fs').copyFileSync('src/preload.cjs', 'dist/preload.cjs')\"",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "start": "electron .",
+    "pack": "electron-builder --config electron-builder.yml --dir",
+    "dist": "electron-builder --config electron-builder.yml"
+  },
+  "dependencies": {
+    "@token-meter/collector": "*",
+    "@token-meter/server": "*",
+    "@token-meter/shared": "*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.14.0",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "name": "token-meter",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Multi-device AI token usage analytics desktop app, backend server, and local log collector",
+  "homepage": "https://github.com/2497436958-code/TokenMeter#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/2497436958-code/TokenMeter.git"
+  },
+  "bugs": {
+    "url": "https://github.com/2497436958-code/TokenMeter/issues"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n server,web -c cyan,magenta \"npm run dev -w @token-meter/server\" \"npm run dev -w @token-meter/web\"",
+    "dev:server": "npm run dev -w @token-meter/server",
+    "dev:web": "npm run dev -w @token-meter/web",
+    "build": "npm run build -w @token-meter/shared && npm run build -w @token-meter/server && npm run build -w @token-meter/collector && npm run build -w @token-meter/web && npm run build -w @token-meter/desktop",
+    "start": "npm run start -w @token-meter/server",
+    "desktop": "npm run start -w @token-meter/desktop",
+    "desktop:pack": "npm run build && npm run pack -w @token-meter/desktop",
+    "desktop:dist": "npm run build && npm run dist -w @token-meter/desktop",
+    "collect": "npm run cli -w @token-meter/collector --",
+    "typecheck": "npm run typecheck -w @token-meter/shared && npm run typecheck -w @token-meter/server && npm run typecheck -w @token-meter/collector && npm run typecheck -w @token-meter/web && npm run typecheck -w @token-meter/desktop"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2"
+  }
+}

@@ -1,0 +1,17 @@
+name: Feature Request
+description: 提出新功能建议或支持新的 AI 工具日志格式 / Propose a new feature or parser
+title: "[Feat]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: 功能需求描述 / Summary
+      description: 您希望 TokenMeter 增加什么能力？（例如支持新的 AI 编程工具或导出格式）
+    validations:
+      required: true
+  - type: textarea
+    id: log_sample
+    attributes:
+      label: 相关日志路径或脱敏示例（如适用）
+      description: 如果是新增 AI 工具日志解析器，请提供脱敏后的 JSON/JSONL 字段结构。

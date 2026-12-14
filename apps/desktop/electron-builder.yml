@@ -1,0 +1,40 @@
+appId: dev.tokenmeter.app
+productName: TokenMeter
+copyright: Copyright © 2026 TokenMeter Contributors
+directories:
+  output: ../../release
+files:
+  - dist/**/*
+  - assets/**/*
+  - package.json
+extraResources:
+  - from: ../web/dist
+    to: web-dist
+  - from: ../collector/dist/collector.bundle.mjs
+    to: collector-bundle/collector.bundle.mjs
+  - from: assets
+    to: assets
+win:
+  icon: assets/icon-256.png
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+mac:
+  icon: assets/icon-256.png
+  category: public.app-category.developer-tools
+  target:
+    - dmg
+    - zip
+linux:
+  icon: assets/icon-256.png
+  category: Development
+  target:
+    - AppImage
+    - deb

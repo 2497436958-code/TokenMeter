@@ -1,0 +1,277 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light dark;
+
+  &:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+  }
+
+  &:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+  }
+
+  --bg-page: light-dark(#f8fafc, #090d16);
+  --bg-card: light-dark(#ffffff, #111827);
+  --bg-subtle: light-dark(#f1f5f9, #1a2334);
+  --bg-hover: light-dark(#e2e8f0, #232f45);
+  --border-subtle: light-dark(#e2e8f0, #243044);
+  --border-strong: light-dark(#cbd5e1, #334155);
+  --text-primary: light-dark(#0f172a, #f1f5f9);
+  --text-secondary: light-dark(#475569, #94a3b8);
+  --text-muted: light-dark(#64748b, #64748b);
+  --accent: light-dark(#2563eb, #3b82f6);
+  --accent-soft: light-dark(rgba(37, 99, 235, 0.1), rgba(59, 130, 246, 0.16));
+
+  --tok-input: #3b82f6;
+  --tok-output: #8b5cf6;
+  --tok-cache-read: #10b981;
+  --tok-cache-write: #f59e0b;
+
+  --heat-0: light-dark(#ebedf0, #161f30);
+  --heat-1: light-dark(#bbf7d0, #0e4429);
+  --heat-2: light-dark(#4ade80, #006d32);
+  --heat-3: light-dark(#16a34a, #26a641);
+  --heat-4: light-dark(#166534, #39d353);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background-color: var(--bg-page);
+  color: var(--text-primary);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB",
+    "Microsoft YaHei", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.tm-logo-img,
+.tm-logo-mono {
+  display: block;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .tm-logo-mono {
+    filter: invert(1) brightness(1.08);
+  }
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .tm-logo-mono {
+  filter: invert(1) brightness(1.08);
+}
+
+.card-surface {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+}
+
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.5rem 0.9rem;
+  border-radius: 9px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  background-color: var(--accent);
+  color: #ffffff;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: filter 150ms ease, opacity 150ms ease;
+}
+
+.btn-primary:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.btn-primary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.48rem 0.85rem;
+  border-radius: 9px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  background-color: var(--bg-subtle);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background-color: var(--bg-hover);
+  border-color: var(--border-strong);
+}
+
+.btn-secondary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.input-field {
+  width: 100%;
+  padding: 0.52rem 0.75rem;
+  border-radius: 9px;
+  font-size: 0.875rem;
+  background-color: var(--bg-page);
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
+  outline: none;
+}
+
+.input-field:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+/* Native <dialog> modal rules */
+dialog.tm-dialog {
+  margin: auto;
+  padding: 0;
+  width: min(560px, calc(100vw - 2rem));
+  max-height: min(86dvh, 760px);
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  background-color: var(--bg-card);
+  color: var(--text-primary);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+}
+
+dialog.tm-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+dialog.tm-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.tm-dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgba(9, 13, 22, 0.6);
+  backdrop-filter: blur(4px);
+}
+
+/* Responsive data table with sticky headers and container-query stacked layout */
+.table-wrapper {
+  overflow: auto;
+  max-inline-size: 100%;
+  max-block-size: min(560px, 75dvh);
+  container-type: inline-size;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+}
+
+.tm-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.875rem;
+  text-align: left;
+}
+
+.tm-table thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  background-color: var(--bg-subtle);
+}
+
+.tm-table th,
+.tm-table td {
+  padding: 0.72rem 0.9rem;
+  border-bottom: 1px solid var(--border-subtle);
+  white-space: nowrap;
+}
+
+.tm-table thead th {
+  font-weight: 600;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  background-color: var(--bg-subtle);
+}
+
+.tm-table tbody th {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  background-color: var(--bg-card);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.tm-table tbody tr:hover td,
+.tm-table tbody tr:hover th {
+  background-color: var(--bg-subtle);
+}
+
+.tm-table tbody tr:last-child td,
+.tm-table tbody tr:last-child th {
+  border-bottom: none;
+}
+
+@container (width < 640px) {
+  .tm-table,
+  .tm-table thead,
+  .tm-table tbody,
+  .tm-table tr,
+  .tm-table th,
+  .tm-table td {
+    display: block;
+  }
+
+  .tm-table thead {
+    display: none;
+  }
+
+  .tm-table tbody tr {
+    margin: 0.65rem;
+    border: 1px solid var(--border-subtle);
+    border-radius: 10px;
+    overflow: hidden;
+    background-color: var(--bg-card);
+  }
+
+  .tm-table tbody th {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 2;
+    background-color: var(--bg-subtle);
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .tm-table tbody td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.5rem 0.85rem;
+  }
+
+  .tm-table tbody td[data-label]::before {
+    content: attr(data-label) ": ";
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+    font-weight: 500;
+  }
+}

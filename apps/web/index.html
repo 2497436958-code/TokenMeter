@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      try {
+        var saved = localStorage.getItem('color-scheme');
+        if (saved === 'light' || saved === 'dark') {
+          document.querySelector('meta[name="color-scheme"]').content = saved;
+        }
+        var loc = localStorage.getItem('token-meter-locale');
+        if (loc === 'en') {
+          document.documentElement.lang = 'en';
+          document.title = 'TokenMeter — Multi-Device AI Token Analytics';
+        }
+      } catch (e) {}
+    </script>
+    <title>TokenMeter — 多设备 AI Token 用量统计</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
