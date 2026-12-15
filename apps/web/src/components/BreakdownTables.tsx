@@ -71,11 +71,12 @@ function BreakdownTable({
   const SortHeader = ({ field, label }: { field: SortField; label: string }) => {
     const active = sortBy === field;
     return (
-      <th>
+      <th aria-sort={active ? (sortDesc ? 'descending' : 'ascending') : 'none'}>
         <button
           type="button"
           onClick={() => handleSort(field)}
           className="inline-flex items-center gap-1 font-semibold cursor-pointer bg-transparent border-0 p-0 text-inherit"
+          style={active ? { color: 'var(--accent)' } : undefined}
         >
           <span>{label}</span>
           {active &&
@@ -102,8 +103,8 @@ function BreakdownTable({
 
       {rows.length === 0 ? (
         <div
-          className="rounded-xl p-6 text-center text-sm"
-          style={{ backgroundColor: 'var(--bg-subtle)', color: 'var(--text-secondary)' }}
+          className="recessed-well p-6 text-center text-sm"
+          style={{ color: 'var(--text-secondary)' }}
         >
           {m.breakdown.empty}
         </div>
@@ -210,48 +211,56 @@ function BreakdownTable({
                           )}
                         </div>
                       </th>
-                      <td data-label={m.breakdown.colInput} className="tabular-nums" title={formatExact(row.inputTokens, locale)}>
+                      <td data-label={m.breakdown.colInput} className="font-mono-num" title={formatExact(row.inputTokens, locale)}>
                         {formatTokens(row.inputTokens)}
                       </td>
-                      <td data-label={m.breakdown.colOutput} className="tabular-nums" title={formatExact(row.outputTokens, locale)}>
+                      <td data-label={m.breakdown.colOutput} className="font-mono-num" title={formatExact(row.outputTokens, locale)}>
                         {formatTokens(row.outputTokens)}
                       </td>
                       <td
                         data-label={m.breakdown.colCacheRead}
-                        className="tabular-nums"
+                        className="font-mono-num"
                         title={formatExact(row.cacheReadTokens, locale)}
                       >
                         {formatTokens(row.cacheReadTokens)}
                       </td>
                       <td
                         data-label={m.breakdown.colCacheWrite}
-                        className="tabular-nums"
+                        className="font-mono-num"
                         title={formatExact(row.cacheWriteTokens, locale)}
                       >
                         {formatTokens(row.cacheWriteTokens)}
                       </td>
                       <td
                         data-label={m.breakdown.colTotal}
-                        className="tabular-nums font-semibold"
+                        className="font-mono-num font-semibold"
                         title={formatExact(row.totalTokens, locale)}
                       >
                         {formatTokens(row.totalTokens)}
                       </td>
                       <td
                         data-label={m.breakdown.colCost}
-                        className="tabular-nums font-medium"
-                        style={{ color: '#10b981' }}
+                        className="font-mono-num font-medium"
+                        style={{ color: 'var(--cost-accent)' }}
                         title={formatExactUsd(row.estimatedCostUsd)}
                       >
                         {formatUsd(row.estimatedCostUsd)}
                       </td>
-                      <td data-label={m.breakdown.colCacheHit} className="tabular-nums">
+                      <td data-label={m.breakdown.colCacheHit} className="font-mono-num">
                         {formatPercent(row.cacheHitRate)}
                       </td>
-                      <td data-label={m.breakdown.colShare} className="tabular-nums">
-                        {formatPercent(row.sharePercent)}
+                      <td data-label={m.breakdown.colShare} className="font-mono-num">
+                        <div className="inline-flex items-center gap-2">
+                          <span className="share-bar-track hidden sm:inline-block" aria-hidden="true">
+                            <span
+                              className="share-bar-fill block"
+                              style={{ width: `${Math.max(0, Math.min(100, row.sharePercent))}%` }}
+                            />
+                          </span>
+                          <span>{formatPercent(row.sharePercent)}</span>
+                        </div>
                       </td>
-                      <td data-label={m.breakdown.colRequests} className="tabular-nums">
+                      <td data-label={m.breakdown.colRequests} className="font-mono-num">
                         {formatExact(row.eventCount, locale)}
                       </td>
                     </tr>
@@ -278,35 +287,35 @@ function BreakdownTable({
                               </span>
                             </div>
                           </th>
-                          <td data-label={m.breakdown.colInput} className="tabular-nums">
+                          <td data-label={m.breakdown.colInput} className="font-mono-num">
                             {formatTokens(eff.inputTokens)}
                           </td>
-                          <td data-label={m.breakdown.colOutput} className="tabular-nums">
+                          <td data-label={m.breakdown.colOutput} className="font-mono-num">
                             {formatTokens(eff.outputTokens)}
                           </td>
-                          <td data-label={m.breakdown.colCacheRead} className="tabular-nums">
+                          <td data-label={m.breakdown.colCacheRead} className="font-mono-num">
                             {formatTokens(eff.cacheReadTokens)}
                           </td>
-                          <td data-label={m.breakdown.colCacheWrite} className="tabular-nums">
+                          <td data-label={m.breakdown.colCacheWrite} className="font-mono-num">
                             {formatTokens(eff.cacheWriteTokens)}
                           </td>
-                          <td data-label={m.breakdown.colTotal} className="tabular-nums font-medium">
+                          <td data-label={m.breakdown.colTotal} className="font-mono-num font-medium">
                             {formatTokens(eff.totalTokens)}
                           </td>
                           <td
                             data-label={m.breakdown.colCost}
-                            className="tabular-nums"
-                            style={{ color: '#10b981' }}
+                            className="font-mono-num"
+                            style={{ color: 'var(--cost-accent)' }}
                           >
                             {formatUsd(eff.estimatedCostUsd)}
                           </td>
-                          <td data-label={m.breakdown.colCacheHit} className="tabular-nums">
+                          <td data-label={m.breakdown.colCacheHit} className="font-mono-num">
                             —
                           </td>
-                          <td data-label={m.breakdown.colShare} className="tabular-nums">
+                          <td data-label={m.breakdown.colShare} className="font-mono-num">
                             {formatPercent(eff.sharePercent)}
                           </td>
-                          <td data-label={m.breakdown.colRequests} className="tabular-nums">
+                          <td data-label={m.breakdown.colRequests} className="font-mono-num">
                             {formatExact(eff.eventCount, locale)}
                           </td>
                         </tr>

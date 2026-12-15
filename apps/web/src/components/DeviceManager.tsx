@@ -46,7 +46,7 @@ function CopyButton({ text, label }: { text: string; label?: string }) {
     <button type="button" onClick={handleCopy} className="btn-secondary text-xs !py-1 !px-2.5">
       {copied ? (
         <>
-          <Check className="h-3.5 w-3.5 text-emerald-500" aria-hidden="true" />
+          <Check className="h-3.5 w-3.5" style={{ color: 'var(--cost-accent)' }} aria-hidden="true" />
           <span>{m.deviceManager.copied}</span>
         </>
       ) : (
@@ -111,28 +111,29 @@ function InstallSnippet({
       )}
 
       <div className="flex items-center justify-between gap-2">
-        <div
-          className="inline-flex rounded-lg p-0.5"
-          style={{ backgroundColor: 'var(--bg-subtle)', border: '1px solid var(--border-subtle)' }}
-        >
+        <div className="recessed-well inline-flex p-0.5 gap-0.5">
           <button
             type="button"
+            aria-pressed={osTab === 'unix'}
             onClick={() => setOsTab('unix')}
-            className="rounded-md px-2.5 py-1 text-xs font-medium cursor-pointer border-0"
+            className="rounded-md px-2.5 py-1 text-xs font-medium cursor-pointer border-0 transition-colors"
             style={{
               backgroundColor: osTab === 'unix' ? 'var(--bg-card)' : 'transparent',
               color: osTab === 'unix' ? 'var(--text-primary)' : 'var(--text-secondary)',
+              boxShadow: osTab === 'unix' ? '0 1px 2px rgba(0, 0, 0, 0.08)' : 'none',
             }}
           >
             macOS / Linux
           </button>
           <button
             type="button"
+            aria-pressed={osTab === 'windows'}
             onClick={() => setOsTab('windows')}
-            className="rounded-md px-2.5 py-1 text-xs font-medium cursor-pointer border-0"
+            className="rounded-md px-2.5 py-1 text-xs font-medium cursor-pointer border-0 transition-colors"
             style={{
               backgroundColor: osTab === 'windows' ? 'var(--bg-card)' : 'transparent',
               color: osTab === 'windows' ? 'var(--text-primary)' : 'var(--text-secondary)',
+              boxShadow: osTab === 'windows' ? '0 1px 2px rgba(0, 0, 0, 0.08)' : 'none',
             }}
           >
             Windows (PowerShell)
@@ -142,7 +143,7 @@ function InstallSnippet({
       </div>
 
       <pre
-        className="m-0 overflow-x-auto rounded-xl p-3 text-xs leading-relaxed font-mono break-all whitespace-pre-wrap"
+        className="m-0 overflow-x-auto rounded-xl p-3 text-xs leading-relaxed font-mono-num break-all whitespace-pre-wrap"
         style={{
           backgroundColor: 'var(--bg-page)',
           border: '1px solid var(--border-subtle)',
@@ -305,15 +306,23 @@ export function DeviceManager({
         </div>
 
         {errorMsg && (
-          <div className="mt-3 rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-500">
+          <div
+            role="alert"
+            className="mt-3 rounded-lg px-3 py-2 text-xs font-medium"
+            style={{
+              backgroundColor: 'var(--danger-soft)',
+              color: 'var(--danger)',
+              border: '1px solid color-mix(in srgb, var(--danger) 28%, transparent)',
+            }}
+          >
             {errorMsg}
           </div>
         )}
 
         {devices.length === 0 ? (
           <div
-            className="mt-4 rounded-xl p-8 text-center text-sm"
-            style={{ backgroundColor: 'var(--bg-subtle)', color: 'var(--text-secondary)' }}
+            className="recessed-well mt-4 p-8 text-center text-sm"
+            style={{ color: 'var(--text-secondary)' }}
           >
             {m.deviceManager.empty}
           </div>
@@ -324,11 +333,7 @@ export function DeviceManager({
               return (
                 <div
                   key={dev.id}
-                  className="rounded-xl p-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between"
-                  style={{
-                    backgroundColor: 'var(--bg-subtle)',
-                    border: '1px solid var(--border-subtle)',
-                  }}
+                  className="recessed-well p-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between"
                 >
                   <div className="space-y-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
@@ -345,9 +350,9 @@ export function DeviceManager({
                       </span>
                       <span className="inline-flex items-center gap-1.5 text-xs">
                         <span
-                          className="h-2 w-2 rounded-full"
+                          className={`h-2 w-2 rounded-full ${status.online ? 'tm-live-dot' : ''}`}
                           style={{
-                            backgroundColor: status.online ? '#10b981' : 'var(--text-muted)',
+                            backgroundColor: status.online ? 'var(--cost-accent)' : 'var(--text-muted)',
                           }}
                         />
                         <span style={{ color: 'var(--text-secondary)' }}>
@@ -361,19 +366,19 @@ export function DeviceManager({
                       style={{ color: 'var(--text-secondary)' }}
                     >
                       <span>
-                        {m.deviceManager.keyPrefix} <code className="font-mono">{dev.apiKeyPrefix}</code>
+                        {m.deviceManager.keyPrefix} <code className="font-mono-num">{dev.apiKeyPrefix}</code>
                       </span>
                       {dev.hostname && (
                         <span>
                           {m.deviceManager.hostnamePrefix} {dev.hostname}
                         </span>
                       )}
-                      <span className="tabular-nums">
+                      <span className="font-mono-num">
                         {m.deviceManager.rangeAccumulated}{' '}
                         <strong>{formatTokens(dev.stats.totalTokens)}</strong> tokens
                         <span
                           className="ml-2 font-medium"
-                          style={{ color: '#10b981' }}
+                          style={{ color: 'var(--cost-accent)' }}
                           title={formatExactUsd(dev.stats.estimatedCostUsd)}
                         >
                           ({formatUsd(dev.stats.estimatedCostUsd)})
@@ -434,7 +439,7 @@ export function DeviceManager({
                         setErrorMsg(null);
                         setDeleteTarget(dev);
                       }}
-                      className="btn-secondary text-xs text-red-500"
+                      className="btn-danger-ghost text-xs"
                     >
                       <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>{m.deviceManager.deleteBtn}</span>
@@ -502,15 +507,19 @@ export function DeviceManager({
           </form>
         ) : (
           <div>
-            <div className="rounded-xl bg-emerald-500/10 p-3 text-xs text-emerald-500">
+            <div
+              className="rounded-xl p-3 text-xs font-medium"
+              style={{
+                backgroundColor: 'var(--cost-soft)',
+                color: 'var(--cost-accent)',
+                border: '1px solid color-mix(in srgb, var(--cost-accent) 26%, transparent)',
+              }}
+            >
               {m.deviceManager.keyShownOnce}
             </div>
 
-            <div
-              className="mt-3 flex items-center justify-between gap-2 rounded-xl p-3"
-              style={{ backgroundColor: 'var(--bg-subtle)', border: '1px solid var(--border-subtle)' }}
-            >
-              <code className="text-xs font-mono break-all">{createdResult.apiKey}</code>
+            <div className="recessed-well mt-3 flex items-center justify-between gap-2 p-3">
+              <code className="text-xs font-mono-num break-all">{createdResult.apiKey}</code>
               <CopyButton text={createdResult.apiKey} label={m.deviceManager.copyKey} />
             </div>
 
@@ -636,7 +645,7 @@ export function DeviceManager({
               type="button"
               disabled={busy}
               onClick={handleDelete}
-              className="btn-primary !bg-red-600"
+              className="btn-primary !bg-red-600 !text-white"
             >
               {busy ? m.deviceManager.deleting : m.deviceManager.confirmDelete}
             </button>

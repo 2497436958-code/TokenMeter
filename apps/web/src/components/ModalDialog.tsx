@@ -79,10 +79,13 @@ export function ModalDialog({ open, onClose, title, children }: ModalDialogProps
       {...({ closedby: 'any' } as Record<string, string>)}
     >
       <div
-        className="flex items-center justify-between px-5 py-4"
-        style={{ borderBottom: '1px solid var(--border-subtle)' }}
+        className="flex items-center justify-between px-5 py-3.5"
+        style={{
+          borderBottom: '1px solid var(--border-subtle)',
+          backgroundColor: 'color-mix(in srgb, var(--bg-subtle) 55%, var(--bg-card))',
+        }}
       >
-        <h1 id={titleId} className="m-0 text-base font-semibold">
+        <h1 id={titleId} className="m-0 text-base font-semibold tracking-tight">
           {title}
         </h1>
         <button

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { TimeSeriesResponse } from '@token-meter/shared';
 import { deviceColor, formatExact, formatTokens } from '../format.js';
 import { useI18n } from '../i18n.js';
+import { gsap, MOTION, prefersReducedMotion, useGSAP } from '../motion.js';
 
 interface TrendChartProps {
   series: TimeSeriesResponse | null;
@@ -39,7 +40,10 @@ export function TrendChart({ series }: TrendChartProps) {
   const [mode, setMode] = useState<ChartMode>('tokens');
   const [hiddenKeys, setHiddenKeys] = useState<Set<string>>(() => new Set());
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+  const sectionRef = useRef<HTMLElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const tooltipRef = useRef<HTMLDivElement>(null);
+  const xToRef = useRef<((value: number) => gsap.core.Tween) | null>(null);
   const [containerWidth, setContainerWidth] = useState(840);
 
   useEffect(() => {
@@ -80,6 +84,7 @@ export function TrendChart({ series }: TrendChartProps) {
     () => seriesDefs.filter((s) => !hiddenKeys.has(s.key)),
     [seriesDefs, hiddenKeys],
   );
+  const activeSeriesKey = activeSeries.map((s) => s.key).join('|');
 
   const getValue = (bucketIdx: number, key: string): number => {
     const b = buckets[bucketIdx];
@@ -95,7 +100,7 @@ export function TrendChart({ series }: TrendChartProps) {
   };
 
   const chartHeight = 264;
-  const padLeft = 56;
+  const padLeft = 58;
   const padRight = 14;
   const padTop = 14;
   const padBottom = 30;
@@ -111,9 +116,64 @@ export function TrendChart({ series }: TrendChartProps) {
 
   const count = Math.max(1, buckets.length);
   const slotWidth = plotWidth / count;
-  const barWidth = Math.max(2, Math.min(38, slotWidth * 0.62));
+  const barWidth = Math.max(3, Math.min(36, slotWidth * 0.62));
   const maxLabels = Math.max(4, Math.floor(plotWidth / 58));
   const labelStep = Math.max(1, Math.ceil(count / maxLabels));
+
+  // Animate bar columns rising from baseline when series/mode/legend changes
+  useGSAP(
+    () => {
+      if (!hasAnyTokens) return;
+      const mm = gsap.matchMedia();
+      mm.add({ reduceMotion: '(prefers-reduced-motion: reduce)' }, (context) => {
+        if (context.conditions?.reduceMotion) return;
+        gsap.fromTo(
+          '.tm-bar-col',
+          { scaleY: 0 },
+          {
+            scaleY: 1,
+            duration: 0.38,
+            stagger: { amount: 0.2, from: 'start' },
+            ease: MOTION.easeOut,
+            overwrite: 'auto',
+            clearProps: 'transform',
+          },
+        );
+      });
+    },
+    { scope: sectionRef, dependencies: [hasAnyTokens, buckets.length, series?.granularity, mode, activeSeriesKey] },
+  );
+
+  // Smooth horizontal tooltip glide via gsap.quickTo
+  useEffect(() => {
+    const tip = tooltipRef.current;
+    if (!tip) {
+      xToRef.current = null;
+      return;
+    }
+    xToRef.current = gsap.quickTo(tip, 'x', {
+      duration: 0.16,
+      ease: MOTION.easeOut,
+    });
+    return () => {
+      xToRef.current = null;
+      gsap.killTweensOf(tip);
+    };
+  }, [hasAnyTokens]);
+
+  useEffect(() => {
+    const tip = tooltipRef.current;
+    if (!tip || hoveredIdx === null) return;
+    const targetX =
+      hoveredIdx > buckets.length / 2
+        ? Math.max(12, padLeft + hoveredIdx * slotWidth - 224)
+        : Math.min(containerWidth - 232, padLeft + (hoveredIdx + 1) * slotWidth + 8);
+    if (prefersReducedMotion() || !xToRef.current) {
+      gsap.set(tip, { x: targetX });
+    } else {
+      xToRef.current(targetX);
+    }
+  }, [hoveredIdx, buckets.length, containerWidth, padLeft, slotWidth]);
 
   const toggleSeries = (key: string) => {
     setHiddenKeys((prev) => {
@@ -128,7 +188,7 @@ export function TrendChart({ series }: TrendChartProps) {
   const hoveredTotal = hoveredIdx !== null ? bucketTotals[hoveredIdx] ?? 0 : 0;
 
   return (
-    <section className="card-surface p-5">
+    <section ref={sectionRef} className="card-surface p-5">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="m-0 text-base font-semibold">{m.chart.title}</h2>
@@ -138,39 +198,40 @@ export function TrendChart({ series }: TrendChartProps) {
         </div>
 
         <div
-          className="inline-flex rounded-lg p-1"
-          style={{ backgroundColor: 'var(--bg-subtle)', border: '1px solid var(--border-subtle)' }}
+          className="recessed-well inline-flex p-1 gap-0.5"
           role="group"
           aria-label={m.chart.modeSwitchAriaLabel}
         >
           <button
             type="button"
+            aria-pressed={mode === 'tokens'}
             onClick={() => {
               setMode('tokens');
               setHiddenKeys(new Set());
               setHoveredIdx(null);
             }}
-            className="rounded-md px-3 py-1 text-xs font-medium cursor-pointer transition-colors"
+            className="rounded-md px-3 py-1 text-xs font-medium cursor-pointer border-0 transition-colors"
             style={{
               backgroundColor: mode === 'tokens' ? 'var(--bg-card)' : 'transparent',
               color: mode === 'tokens' ? 'var(--text-primary)' : 'var(--text-secondary)',
-              border: 'none',
+              boxShadow: mode === 'tokens' ? '0 1px 2px rgba(0, 0, 0, 0.08)' : 'none',
             }}
           >
             {m.chart.byTokenType}
           </button>
           <button
             type="button"
+            aria-pressed={mode === 'devices'}
             onClick={() => {
               setMode('devices');
               setHiddenKeys(new Set());
               setHoveredIdx(null);
             }}
-            className="rounded-md px-3 py-1 text-xs font-medium cursor-pointer transition-colors"
+            className="rounded-md px-3 py-1 text-xs font-medium cursor-pointer border-0 transition-colors"
             style={{
               backgroundColor: mode === 'devices' ? 'var(--bg-card)' : 'transparent',
               color: mode === 'devices' ? 'var(--text-primary)' : 'var(--text-secondary)',
-              border: 'none',
+              boxShadow: mode === 'devices' ? '0 1px 2px rgba(0, 0, 0, 0.08)' : 'none',
             }}
           >
             {m.chart.byDevice}
@@ -180,8 +241,8 @@ export function TrendChart({ series }: TrendChartProps) {
 
       {!hasAnyTokens ? (
         <div
-          className="flex h-64 items-center justify-center rounded-xl text-sm"
-          style={{ backgroundColor: 'var(--bg-subtle)', color: 'var(--text-secondary)' }}
+          className="recessed-well flex h-64 items-center justify-center text-sm"
+          style={{ color: 'var(--text-secondary)' }}
         >
           {m.chart.empty}
         </div>
@@ -206,7 +267,7 @@ export function TrendChart({ series }: TrendChartProps) {
                     x2={padLeft + plotWidth}
                     y1={y}
                     y2={y}
-                    stroke="var(--border-subtle)"
+                    stroke={i === 0 ? 'var(--border-strong)' : 'var(--border-subtle)'}
                     strokeDasharray={i === 0 ? undefined : '3 3'}
                   />
                   <text
@@ -215,7 +276,7 @@ export function TrendChart({ series }: TrendChartProps) {
                     textAnchor="end"
                     fontSize={11}
                     fill="var(--text-secondary)"
-                    className="tabular-nums"
+                    className="font-mono-num"
                   >
                     {formatTokens(tickVal)}
                   </text>
@@ -223,10 +284,11 @@ export function TrendChart({ series }: TrendChartProps) {
               );
             })}
 
-            {/* Stacked bars & hover columns */}
+            {/* Stacked bars & hover/focus columns */}
             {buckets.map((bucket, idx) => {
               const slotX = padLeft + idx * slotWidth;
               const barX = slotX + (slotWidth - barWidth) / 2;
+              const centerX = slotX + slotWidth / 2;
               const isHovered = hoveredIdx === idx;
               const colTotal = bucketTotals[idx] ?? 0;
 
@@ -261,37 +323,59 @@ export function TrendChart({ series }: TrendChartProps) {
               return (
                 <g
                   key={bucket.bucket}
+                  tabIndex={0}
                   onMouseEnter={() => setHoveredIdx(idx)}
                   onMouseMove={() => {
                     if (hoveredIdx !== idx) setHoveredIdx(idx);
                   }}
+                  onFocus={() => setHoveredIdx(idx)}
+                  onBlur={() => setHoveredIdx(null)}
+                  className="outline-none"
                 >
                   {isHovered && (
-                    <rect
-                      x={slotX}
-                      y={padTop}
-                      width={slotWidth}
-                      height={plotHeight}
-                      rx={4}
-                      fill="var(--bg-subtle)"
-                      opacity={0.75}
-                    />
+                    <>
+                      <rect
+                        x={slotX}
+                        y={padTop}
+                        width={slotWidth}
+                        height={plotHeight}
+                        rx={4}
+                        fill="var(--accent-soft)"
+                      />
+                      <line
+                        x1={centerX}
+                        x2={centerX}
+                        y1={padTop}
+                        y2={padTop + plotHeight}
+                        stroke="var(--accent)"
+                        strokeOpacity={0.45}
+                        strokeDasharray="2 2"
+                      />
+                    </>
                   )}
 
-                  {segments.map((seg, sIdx) => {
-                    const isTop = sIdx === segments.length - 1;
-                    return (
-                      <rect
-                        key={seg.key}
-                        x={barX}
-                        y={seg.y}
-                        width={barWidth}
-                        height={seg.height}
-                        rx={isTop && seg.height >= 4 ? 3 : 0}
-                        fill={seg.color}
-                      />
-                    );
-                  })}
+                  <g
+                    className="tm-bar-col"
+                    style={{
+                      transformBox: 'fill-box',
+                      transformOrigin: '50% 100%',
+                    }}
+                  >
+                    {segments.map((seg, sIdx) => {
+                      const isTop = sIdx === segments.length - 1;
+                      return (
+                        <rect
+                          key={seg.key}
+                          x={barX}
+                          y={seg.y}
+                          width={barWidth}
+                          height={seg.height}
+                          rx={isTop && seg.height >= 4 ? 3 : 0}
+                          fill={seg.color}
+                        />
+                      );
+                    })}
+                  </g>
 
                   {/* Invisible full-column hit target */}
                   <rect
@@ -304,13 +388,13 @@ export function TrendChart({ series }: TrendChartProps) {
 
                   {showXLabel && (
                     <text
-                      x={slotX + slotWidth / 2}
+                      x={centerX}
                       y={padTop + plotHeight + 18}
                       textAnchor="middle"
                       fontSize={11}
-                      fill={isHovered ? 'var(--text-primary)' : 'var(--text-secondary)'}
+                      fill={isHovered ? 'var(--accent)' : 'var(--text-secondary)'}
                       fontWeight={isHovered ? 600 : 400}
-                      className="tabular-nums"
+                      className="font-mono-num"
                     >
                       {bucket.label}
                     </text>
@@ -320,64 +404,69 @@ export function TrendChart({ series }: TrendChartProps) {
             })}
           </svg>
 
-          {/* Floating Tooltip */}
-          {hoveredIdx !== null && hoveredBucket && (
-            <div
-              className="pointer-events-none absolute top-2 z-10 min-w-52 rounded-xl p-3 text-xs shadow-lg"
-              style={{
-                backgroundColor: 'var(--bg-card)',
-                border: '1px solid var(--border-strong)',
-                color: 'var(--text-primary)',
-                left:
-                  hoveredIdx > buckets.length / 2
-                    ? Math.max(12, padLeft + hoveredIdx * slotWidth - 220)
-                    : Math.min(containerWidth - 230, padLeft + (hoveredIdx + 1) * slotWidth + 8),
-              }}
-            >
-              <div className="mb-1.5 flex items-center justify-between gap-4 font-semibold">
-                <span>{hoveredBucket.bucket.replace('T', ' ')}</span>
-                <span className="tabular-nums" style={{ color: 'var(--accent)' }}>
-                  {formatTokens(hoveredTotal)}
-                </span>
-              </div>
-              <div className="mb-1.5 text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                {formatExact(hoveredTotal, locale)} tokens ·{' '}
-                {m.chart.requestsCount(formatExact(hoveredBucket.eventCount, locale))}
-              </div>
-              <div className="space-y-1">
-                {activeSeries.map((s) => {
-                  const v = getValue(hoveredIdx, s.key);
-                  if (v <= 0) return null;
-                  return (
-                    <div key={s.key} className="flex items-center justify-between gap-3">
-                      <span className="inline-flex items-center gap-1.5">
-                        <span
-                          className="inline-block h-2 w-2 rounded-full"
-                          style={{ backgroundColor: s.color }}
-                        />
-                        <span>{s.label}</span>
-                      </span>
-                      <span className="tabular-nums font-medium">{formatExact(v, locale)}</span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
+          {/* Floating Tooltip (positioned via GSAP quickTo) */}
+          <div
+            ref={tooltipRef}
+            aria-hidden={hoveredIdx === null}
+            className="pointer-events-none absolute top-2 left-0 z-10 min-w-52 rounded-xl p-3 text-xs transition-opacity duration-150"
+            style={{
+              backgroundColor: 'color-mix(in srgb, var(--bg-card) 94%, transparent)',
+              backdropFilter: 'blur(8px)',
+              border: '1px solid var(--border-strong)',
+              color: 'var(--text-primary)',
+              boxShadow: 'var(--shadow-float)',
+              opacity: hoveredIdx !== null && hoveredBucket ? 1 : 0,
+              visibility: hoveredIdx !== null && hoveredBucket ? 'visible' : 'hidden',
+            }}
+          >
+            {hoveredIdx !== null && hoveredBucket && (
+              <>
+                <div className="mb-1.5 flex items-center justify-between gap-4 font-semibold">
+                  <span className="font-mono-num">{hoveredBucket.bucket.replace('T', ' ')}</span>
+                  <span className="font-mono-num" style={{ color: 'var(--accent)' }}>
+                    {formatTokens(hoveredTotal)}
+                  </span>
+                </div>
+                <div className="mb-1.5 text-[11px] font-mono-num" style={{ color: 'var(--text-secondary)' }}>
+                  {formatExact(hoveredTotal, locale)} tokens ·{' '}
+                  {m.chart.requestsCount(formatExact(hoveredBucket.eventCount, locale))}
+                </div>
+                <div className="space-y-1">
+                  {activeSeries.map((s) => {
+                    const v = getValue(hoveredIdx, s.key);
+                    if (v <= 0) return null;
+                    return (
+                      <div key={s.key} className="flex items-center justify-between gap-3">
+                        <span className="inline-flex items-center gap-1.5">
+                          <span
+                            className="inline-block h-2 w-2 rounded-full"
+                            style={{ backgroundColor: s.color }}
+                          />
+                          <span>{s.label}</span>
+                        </span>
+                        <span className="font-mono-num font-medium">{formatExact(v, locale)}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+          </div>
 
           {/* Interactive Legend */}
-          <div className="mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-xs">
+          <div className="mt-2.5 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-xs">
             {seriesDefs.map((s) => {
               const hidden = hiddenKeys.has(s.key);
               return (
                 <button
                   key={s.key}
                   type="button"
+                  aria-pressed={!hidden}
                   onClick={() => toggleSeries(s.key)}
-                  className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0.5 cursor-pointer transition-opacity"
+                  className="inline-flex items-center gap-1.5 rounded-md bg-transparent border-0 px-1.5 py-0.5 cursor-pointer transition-opacity"
                   style={{
                     color: 'var(--text-secondary)',
-                    opacity: hidden ? 0.4 : 1,
+                    opacity: hidden ? 0.42 : 1,
                     textDecoration: hidden ? 'line-through' : 'none',
                   }}
                 >

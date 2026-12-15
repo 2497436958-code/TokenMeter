@@ -9,12 +9,12 @@ export function LanguageToggle() {
     <button
       type="button"
       onClick={toggleLocale}
-      className="btn-secondary text-xs"
+      className="btn-secondary text-xs !px-2.5"
       title={title}
       aria-label={title}
     >
-      <Languages className="h-4 w-4" aria-hidden="true" />
-      <span className="font-semibold">{m.language.buttonText}</span>
+      <Languages className="h-4 w-4" style={{ color: 'var(--text-secondary)' }} aria-hidden="true" />
+      <span className="font-mono-num font-semibold">{m.language.buttonText}</span>
     </button>
   );
 }

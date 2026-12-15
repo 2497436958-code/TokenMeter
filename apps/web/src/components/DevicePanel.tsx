@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import type { DeviceWithStats } from '@token-meter/shared';
 import { Laptop, Monitor, Server, Terminal } from 'lucide-react';
 import {
@@ -11,6 +12,7 @@ import {
   toolDisplayName,
 } from '../format.js';
 import { useI18n } from '../i18n.js';
+import { gsap, MOTION, useGSAP } from '../motion.js';
 import { ModelLogo, ToolLogo } from './BrandLogo.js';
 
 interface DevicePanelProps {
@@ -35,10 +37,33 @@ export function DevicePanel({
   onManageDevices,
 }: DevicePanelProps) {
   const { locale, m } = useI18n();
+  const sectionRef = useRef<HTMLElement>(null);
   const totalAcrossDevices = devices.reduce((sum, d) => sum + d.stats.totalTokens, 0);
 
+  useGSAP(
+    () => {
+      if (totalAcrossDevices <= 0) return;
+      const mm = gsap.matchMedia();
+      mm.add({ reduceMotion: '(prefers-reduced-motion: reduce)' }, (context) => {
+        if (context.conditions?.reduceMotion) return;
+        gsap.fromTo(
+          '.tm-share-seg',
+          { scaleX: 0 },
+          {
+            scaleX: 1,
+            duration: 0.42,
+            stagger: 0.04,
+            ease: MOTION.easeOut,
+            overwrite: 'auto',
+          },
+        );
+      });
+    },
+    { scope: sectionRef, dependencies: [devices.length, totalAcrossDevices] },
+  );
+
   return (
-    <section className="card-surface p-5">
+    <section ref={sectionRef} className="card-surface p-5">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="m-0 text-base font-semibold">{m.devicePanel.title}</h2>
@@ -53,8 +78,8 @@ export function DevicePanel({
 
       {devices.length === 0 ? (
         <div
-          className="rounded-xl p-6 text-center text-sm"
-          style={{ backgroundColor: 'var(--bg-subtle)', color: 'var(--text-secondary)' }}
+          className="recessed-well p-6 text-center text-sm"
+          style={{ color: 'var(--text-secondary)' }}
         >
           {m.devicePanel.empty}
         </div>
@@ -64,7 +89,7 @@ export function DevicePanel({
           {totalAcrossDevices > 0 && (
             <div className="mb-5">
               <div
-                className="flex h-3 w-full overflow-hidden rounded-full"
+                className="flex h-2.5 w-full overflow-hidden rounded-full"
                 style={{ backgroundColor: 'var(--bg-subtle)' }}
                 aria-label={m.devicePanel.shareBarAriaLabel}
               >
@@ -73,9 +98,11 @@ export function DevicePanel({
                   .map((dev, idx) => (
                     <div
                       key={dev.id}
+                      className="tm-share-seg h-full"
                       style={{
                         width: `${Math.max(1.5, dev.sharePercent)}%`,
                         backgroundColor: deviceColor(idx),
+                        transformOrigin: 'left center',
                       }}
                       title={`${dev.name}: ${formatTokens(dev.stats.totalTokens)} (${formatPercent(dev.sharePercent)})`}
                     />
@@ -89,7 +116,7 @@ export function DevicePanel({
                       style={{ backgroundColor: deviceColor(idx) }}
                     />
                     <span>{dev.name}</span>
-                    <span className="tabular-nums" style={{ color: 'var(--text-secondary)' }}>
+                    <span className="font-mono-num" style={{ color: 'var(--text-secondary)' }}>
                       {formatPercent(dev.sharePercent)}
                     </span>
                   </span>
@@ -113,8 +140,9 @@ export function DevicePanel({
                 <button
                   key={dev.id}
                   type="button"
+                  aria-pressed={isSelected}
                   onClick={() => onSelectDevice(isSelected ? undefined : dev.id)}
-                  className="text-left rounded-xl p-4 transition-all cursor-pointer"
+                  className="text-left rounded-xl p-4 transition-colors cursor-pointer"
                   style={{
                     backgroundColor: isSelected ? 'var(--accent-soft)' : 'var(--bg-subtle)',
                     border: isSelected
@@ -146,9 +174,9 @@ export function DevicePanel({
 
                     <span className="inline-flex items-center gap-1.5 text-xs shrink-0">
                       <span
-                        className="h-2 w-2 rounded-full"
+                        className={`h-2 w-2 rounded-full ${status.online ? 'tm-live-dot' : ''}`}
                         style={{
-                          backgroundColor: status.online ? '#10b981' : 'var(--text-muted)',
+                          backgroundColor: status.online ? 'var(--cost-accent)' : 'var(--text-muted)',
                         }}
                       />
                       <span style={{ color: 'var(--text-secondary)' }}>{status.text}</span>
@@ -158,22 +186,22 @@ export function DevicePanel({
                   <div className="mt-3 flex items-baseline justify-between">
                     <div>
                       <span
-                        className="tabular-nums text-xl font-bold"
+                        className="font-mono-num text-xl font-bold"
                         title={`${formatExact(total, locale)} tokens`}
                       >
                         {formatTokens(total)}
                       </span>
-                      <span className="ml-1.5 text-xs" style={{ color: 'var(--text-secondary)' }}>
+                      <span className="font-mono-num ml-1.5 text-xs" style={{ color: 'var(--text-secondary)' }}>
                         ({formatPercent(dev.sharePercent)})
                       </span>
                     </div>
-                    <span className="tabular-nums text-xs font-medium" style={{ color: '#10b981' }}>
+                    <span className="font-mono-num text-xs font-semibold" style={{ color: 'var(--cost-accent)' }}>
                       {formatUsd(dev.stats.estimatedCostUsd)}
                     </span>
                   </div>
 
                   <div className="mt-0.5 flex items-center justify-between text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                    <span className="tabular-nums">
+                    <span className="font-mono-num">
                       {m.devicePanel.requests(formatExact(dev.stats.eventCount, locale))}
                     </span>
                   </div>
@@ -190,7 +218,7 @@ export function DevicePanel({
                   </div>
 
                   <div
-                    className="mt-2.5 flex flex-wrap gap-1.5 text-[11px]"
+                    className="font-mono-num mt-2.5 flex flex-wrap gap-1.5 text-[11px]"
                     style={{ color: 'var(--text-secondary)' }}
                   >
                     <span>In {formatTokens(dev.stats.inputTokens)}</span>
@@ -216,9 +244,9 @@ export function DevicePanel({
                           <span>{toolDisplayName(tool, locale)}</span>
                         </span>
                       ))}
-                      {dev.topModels.slice(0, 2).map((m) => (
+                      {dev.topModels.slice(0, 2).map((mdl) => (
                         <span
-                          key={m}
+                          key={mdl}
                           className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px]"
                           style={{
                             backgroundColor: 'var(--bg-card)',
@@ -226,8 +254,8 @@ export function DevicePanel({
                             color: 'var(--text-primary)',
                           }}
                         >
-                          <ModelLogo model={m} size={14} />
-                          <span>{m}</span>
+                          <ModelLogo model={mdl} size={14} />
+                          <span>{mdl}</span>
                         </span>
                       ))}
                     </div>

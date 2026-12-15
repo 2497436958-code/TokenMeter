@@ -49,7 +49,7 @@ export function EventsTable({ events, page, onPageChange }: EventsTableProps) {
           >
             <ChevronLeft className="h-4 w-4" aria-hidden="true" />
           </button>
-          <span className="tabular-nums" style={{ color: 'var(--text-secondary)' }}>
+          <span className="font-mono-num" style={{ color: 'var(--text-secondary)' }}>
             {m.events.pageStatus(page, totalPages)}
           </span>
           <button
@@ -66,8 +66,8 @@ export function EventsTable({ events, page, onPageChange }: EventsTableProps) {
 
       {items.length === 0 ? (
         <div
-          className="rounded-xl p-6 text-center text-sm"
-          style={{ backgroundColor: 'var(--bg-subtle)', color: 'var(--text-secondary)' }}
+          className="recessed-well p-6 text-center text-sm"
+          style={{ color: 'var(--text-secondary)' }}
         >
           {m.events.empty}
         </div>
@@ -92,7 +92,7 @@ export function EventsTable({ events, page, onPageChange }: EventsTableProps) {
             <tbody>
               {items.map((ev) => (
                 <tr key={ev.eventId}>
-                  <th className="tabular-nums text-xs font-normal">{formatDateTime(ev.recordedAt, locale)}</th>
+                  <th className="font-mono-num text-xs font-normal">{formatDateTime(ev.recordedAt, locale)}</th>
                   <td data-label={m.events.colDevice}>{ev.deviceName}</td>
                   <td data-label={m.events.colTool}>
                     <span className="inline-flex items-center gap-1.5">
@@ -117,37 +117,37 @@ export function EventsTable({ events, page, onPageChange }: EventsTableProps) {
                       )}
                     </div>
                   </td>
-                  <td data-label={m.events.colInput} className="tabular-nums" title={formatExact(ev.inputTokens, locale)}>
+                  <td data-label={m.events.colInput} className="font-mono-num" title={formatExact(ev.inputTokens, locale)}>
                     {formatTokens(ev.inputTokens)}
                   </td>
-                  <td data-label={m.events.colOutput} className="tabular-nums" title={formatExact(ev.outputTokens, locale)}>
+                  <td data-label={m.events.colOutput} className="font-mono-num" title={formatExact(ev.outputTokens, locale)}>
                     {formatTokens(ev.outputTokens)}
                   </td>
                   <td
                     data-label={m.events.colCacheRead}
-                    className="tabular-nums"
+                    className="font-mono-num"
                     title={formatExact(ev.cacheReadTokens, locale)}
                   >
                     {formatTokens(ev.cacheReadTokens)}
                   </td>
                   <td
                     data-label={m.events.colCacheWrite}
-                    className="tabular-nums"
+                    className="font-mono-num"
                     title={formatExact(ev.cacheWriteTokens, locale)}
                   >
                     {formatTokens(ev.cacheWriteTokens)}
                   </td>
                   <td
                     data-label={m.events.colTotal}
-                    className="tabular-nums font-semibold"
+                    className="font-mono-num font-semibold"
                     title={formatExact(ev.totalTokens, locale)}
                   >
                     {formatTokens(ev.totalTokens)}
                   </td>
                   <td
                     data-label={m.events.colCost}
-                    className="tabular-nums"
-                    style={{ color: '#10b981' }}
+                    className="font-mono-num font-medium"
+                    style={{ color: 'var(--cost-accent)' }}
                     title={formatExactUsd(ev.estimatedCostUsd)}
                   >
                     {formatUsd(ev.estimatedCostUsd)}

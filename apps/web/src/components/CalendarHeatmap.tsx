@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { HeatmapDay, HeatmapResponse } from '@token-meter/shared';
 import { Flame } from 'lucide-react';
 import { formatExact, formatTokens } from '../format.js';
 import { useI18n } from '../i18n.js';
+import { gsap, MOTION, useGSAP } from '../motion.js';
 
 export type HeatmapDaysOption = 91 | 182 | 365;
 
@@ -19,6 +20,7 @@ function weekdayOf(dateStr: string): number {
 
 export function CalendarHeatmap({ heatmap, days, onDaysChange }: CalendarHeatmapProps) {
   const { locale, m } = useI18n();
+  const sectionRef = useRef<HTMLElement>(null);
   const [hoveredDay, setHoveredDay] = useState<HeatmapDay | null>(null);
   const [pinnedDay, setPinnedDay] = useState<HeatmapDay | null>(null);
 
@@ -59,7 +61,6 @@ export function CalendarHeatmap({ heatmap, days, onDaysChange }: CalendarHeatmap
       if (monthKey !== lastMonth) {
         const yearNum = Number(firstReal.date.slice(0, 4));
         const monthZero = Number(firstReal.date.slice(5, 7)) - 1;
-        // Skip crowding the very first label if a new month starts 1-2 columns later
         if (labels.length === 0 || weekIndex - labels[labels.length - 1].weekIndex >= 2) {
           labels.push({ weekIndex, label: m.heatmap.monthLabel(yearNum, monthZero) });
         }
@@ -69,6 +70,30 @@ export function CalendarHeatmap({ heatmap, days, onDaysChange }: CalendarHeatmap
 
     return { weeks: weekCols, monthLabels: labels };
   }, [heatmap, m]);
+
+  // Column-level sweep reveal for heatmap grid (keeps tween count <= 53)
+  useGSAP(
+    () => {
+      if (weeks.length === 0) return;
+      const mm = gsap.matchMedia();
+      mm.add({ reduceMotion: '(prefers-reduced-motion: reduce)' }, (context) => {
+        if (context.conditions?.reduceMotion) return;
+        gsap.fromTo(
+          '.hm-col',
+          { opacity: 0 },
+          {
+            opacity: 1,
+            duration: 0.28,
+            stagger: { amount: 0.22, from: 'start' },
+            ease: MOTION.easeSnappy,
+            overwrite: 'auto',
+            clearProps: 'opacity',
+          },
+        );
+      });
+    },
+    { scope: sectionRef, dependencies: [days, heatmap?.days.length] },
+  );
 
   const activeDay = hoveredDay ?? pinnedDay ?? heatmap?.days[heatmap.days.length - 1] ?? null;
   const spanFullLabel =
@@ -82,17 +107,17 @@ export function CalendarHeatmap({ heatmap, days, onDaysChange }: CalendarHeatmap
   const svgHeight = topAxisHeight + 7 * colStep + 2;
 
   return (
-    <section className="card-surface p-5">
+    <section ref={sectionRef} className="card-surface p-5">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
             <h2 className="m-0 text-base font-semibold">{m.heatmap.title}</h2>
             {heatmap && heatmap.currentStreak > 0 && (
               <span
-                className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium"
+                className="font-mono-num inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium"
                 style={{
-                  backgroundColor: 'rgba(16, 185, 129, 0.14)',
-                  color: '#10b981',
+                  backgroundColor: 'var(--cost-soft)',
+                  color: 'var(--cost-accent)',
                 }}
               >
                 <Flame className="h-3 w-3" aria-hidden="true" />
@@ -100,7 +125,7 @@ export function CalendarHeatmap({ heatmap, days, onDaysChange }: CalendarHeatmap
               </span>
             )}
           </div>
-          <p className="m-0 mt-1 text-xs tabular-nums" style={{ color: 'var(--text-secondary)' }}>
+          <p className="m-0 mt-1 text-xs font-mono-num" style={{ color: 'var(--text-secondary)' }}>
             {heatmap
               ? m.heatmap.summary(
                   spanFullLabel,
@@ -114,39 +139,40 @@ export function CalendarHeatmap({ heatmap, days, onDaysChange }: CalendarHeatmap
         </div>
 
         <div
-          className="inline-flex rounded-lg p-1"
-          style={{
-            backgroundColor: 'var(--bg-subtle)',
-            border: '1px solid var(--border-subtle)',
-          }}
+          className="recessed-well inline-flex p-1 gap-0.5"
           role="group"
           aria-label={m.heatmap.rangeAriaLabel}
         >
-          {dayRangeOptions.map((opt) => (
-            <button
-              key={opt.days}
-              type="button"
-              onClick={() => {
-                setPinnedDay(null);
-                setHoveredDay(null);
-                onDaysChange(opt.days);
-              }}
-              className="rounded-md px-2.5 py-1 text-xs font-medium cursor-pointer border-0 transition-colors"
-              style={{
-                backgroundColor: days === opt.days ? 'var(--bg-card)' : 'transparent',
-                color: days === opt.days ? 'var(--text-primary)' : 'var(--text-secondary)',
-              }}
-            >
-              {opt.label}
-            </button>
-          ))}
+          {dayRangeOptions.map((opt) => {
+            const active = days === opt.days;
+            return (
+              <button
+                key={opt.days}
+                type="button"
+                aria-pressed={active}
+                onClick={() => {
+                  setPinnedDay(null);
+                  setHoveredDay(null);
+                  onDaysChange(opt.days);
+                }}
+                className="rounded-md px-2.5 py-1 text-xs font-medium cursor-pointer border-0 transition-colors"
+                style={{
+                  backgroundColor: active ? 'var(--bg-card)' : 'transparent',
+                  color: active ? 'var(--text-primary)' : 'var(--text-secondary)',
+                  boxShadow: active ? '0 1px 2px rgba(0, 0, 0, 0.08)' : 'none',
+                }}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
         </div>
       </div>
 
       {weeks.length === 0 ? (
         <div
-          className="flex h-36 items-center justify-center rounded-xl text-sm"
-          style={{ backgroundColor: 'var(--bg-subtle)', color: 'var(--text-secondary)' }}
+          className="recessed-well flex h-36 items-center justify-center text-sm"
+          style={{ color: 'var(--text-secondary)' }}
         >
           {m.heatmap.empty}
         </div>
@@ -163,15 +189,15 @@ export function CalendarHeatmap({ heatmap, days, onDaysChange }: CalendarHeatmap
               className="block select-none"
             >
               {/* Month labels */}
-              {monthLabels.map((m) => (
+              {monthLabels.map((lbl) => (
                 <text
-                  key={`${m.weekIndex}-${m.label}`}
-                  x={leftAxisWidth + m.weekIndex * colStep}
+                  key={`${lbl.weekIndex}-${lbl.label}`}
+                  x={leftAxisWidth + lbl.weekIndex * colStep}
                   y={12}
                   fontSize={11}
                   fill="var(--text-secondary)"
                 >
-                  {m.label}
+                  {lbl.label}
                 </text>
               ))}
 
@@ -188,57 +214,60 @@ export function CalendarHeatmap({ heatmap, days, onDaysChange }: CalendarHeatmap
                 </text>
               ))}
 
-              {/* Day cells */}
-              {weeks.map((col, wIdx) =>
-                col.map((day, dIdx) => {
-                  if (!day) return null;
-                  const x = leftAxisWidth + wIdx * colStep;
-                  const y = topAxisHeight + dIdx * colStep;
-                  const isFocused =
-                    hoveredDay?.date === day.date || pinnedDay?.date === day.date;
+              {/* Day cells grouped by week column */}
+              {weeks.map((col, wIdx) => (
+                <g key={`week-${wIdx}`} className="hm-col">
+                  {col.map((day, dIdx) => {
+                    if (!day) return null;
+                    const x = leftAxisWidth + wIdx * colStep;
+                    const y = topAxisHeight + dIdx * colStep;
+                    const isPinned = pinnedDay?.date === day.date;
+                    const isHovered = hoveredDay?.date === day.date;
+                    const isFocused = isHovered || isPinned;
 
-                  return (
-                    <rect
-                      key={day.date}
-                      x={x}
-                      y={y}
-                      width={cellSize}
-                      height={cellSize}
-                      rx={3}
-                      fill={`var(--heat-${day.level})`}
-                      stroke={isFocused ? 'var(--text-primary)' : 'rgba(128,128,128,0.12)'}
-                      strokeWidth={isFocused ? 1.5 : 0.75}
-                      className="cursor-pointer transition-opacity"
-                      onMouseEnter={() => setHoveredDay(day)}
-                      onClick={() =>
-                        setPinnedDay((prev) => (prev?.date === day.date ? null : day))
-                      }
-                    >
-                      <title>
-                        {m.heatmap.tooltip(
-                          day.date,
-                          m.heatmap.weekdaysFull[dIdx],
-                          formatExact(day.totalTokens, locale),
-                          day.eventCount,
-                        )}
-                      </title>
-                    </rect>
-                  );
-                }),
-              )}
+                    return (
+                      <rect
+                        key={day.date}
+                        x={x}
+                        y={y}
+                        width={cellSize}
+                        height={cellSize}
+                        rx={3}
+                        fill={`var(--heat-${day.level})`}
+                        stroke={
+                          isPinned
+                            ? 'var(--accent)'
+                            : isHovered
+                              ? 'var(--text-primary)'
+                              : 'rgba(128,128,128,0.12)'
+                        }
+                        strokeWidth={isFocused ? 1.5 : 0.75}
+                        className="cursor-pointer transition-opacity"
+                        onMouseEnter={() => setHoveredDay(day)}
+                        onClick={() =>
+                          setPinnedDay((prev) => (prev?.date === day.date ? null : day))
+                        }
+                      >
+                        <title>
+                          {m.heatmap.tooltip(
+                            day.date,
+                            m.heatmap.weekdaysFull[dIdx],
+                            formatExact(day.totalTokens, locale),
+                            day.eventCount,
+                          )}
+                        </title>
+                      </rect>
+                    );
+                  })}
+                </g>
+              ))}
             </svg>
           </div>
 
           {/* Bottom detail bar & color scale legend */}
-          <div
-            className="flex flex-wrap items-center justify-between gap-3 rounded-xl px-3.5 py-2.5 text-xs"
-            style={{
-              backgroundColor: 'var(--bg-subtle)',
-              border: '1px solid var(--border-subtle)',
-            }}
-          >
+          <div className="recessed-well flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5 text-xs">
             {activeDay ? (
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono-num">
                 <span className="font-semibold">
                   {activeDay.date} ({m.heatmap.weekdaysFull[weekdayOf(activeDay.date)]})
                 </span>

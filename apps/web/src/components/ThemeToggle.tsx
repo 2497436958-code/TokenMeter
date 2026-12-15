@@ -81,14 +81,14 @@ export function ThemeToggle() {
     <button
       type="button"
       onClick={handleToggle}
-      className="btn-secondary"
+      className="btn-secondary text-xs !px-2.5"
       title={label}
       aria-label={label}
     >
       {renderedScheme === 'dark' ? (
         <Sun className="h-4 w-4 text-amber-400" aria-hidden="true" />
       ) : (
-        <Moon className="h-4 w-4 text-slate-600" aria-hidden="true" />
+        <Moon className="h-4 w-4" style={{ color: 'var(--text-secondary)' }} aria-hidden="true" />
       )}
       <span className="hidden sm:inline">
         {renderedScheme === 'dark' ? m.theme.lightShort : m.theme.darkShort}

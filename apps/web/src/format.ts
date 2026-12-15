@@ -156,12 +156,12 @@ export function formatEffortLabel(
 }
 
 const DEVICE_PALETTE = [
-  '#3b82f6',
+  '#0891b2',
   '#10b981',
   '#8b5cf6',
   '#f59e0b',
   '#ec4899',
-  '#06b6d4',
+  '#38bdf8',
   '#ef4444',
   '#84cc16',
 ];

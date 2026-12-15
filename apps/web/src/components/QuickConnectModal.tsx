@@ -167,31 +167,29 @@ export function QuickConnectModal({
         {/* OS Tabs + Command Box */}
         <div className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div
-              className="inline-flex rounded-lg p-0.5"
-              style={{
-                backgroundColor: 'var(--bg-subtle)',
-                border: '1px solid var(--border-subtle)',
-              }}
-            >
+            <div className="recessed-well inline-flex p-0.5 gap-0.5">
               <button
                 type="button"
+                aria-pressed={osTab === 'unix'}
                 onClick={() => setOsTab('unix')}
-                className="rounded-md px-3 py-1 text-xs font-medium cursor-pointer border-0"
+                className="rounded-md px-3 py-1 text-xs font-medium cursor-pointer border-0 transition-colors"
                 style={{
                   backgroundColor: osTab === 'unix' ? 'var(--bg-card)' : 'transparent',
                   color: osTab === 'unix' ? 'var(--text-primary)' : 'var(--text-secondary)',
+                  boxShadow: osTab === 'unix' ? '0 1px 2px rgba(0, 0, 0, 0.08)' : 'none',
                 }}
               >
                 macOS / Linux
               </button>
               <button
                 type="button"
+                aria-pressed={osTab === 'windows'}
                 onClick={() => setOsTab('windows')}
-                className="rounded-md px-3 py-1 text-xs font-medium cursor-pointer border-0"
+                className="rounded-md px-3 py-1 text-xs font-medium cursor-pointer border-0 transition-colors"
                 style={{
                   backgroundColor: osTab === 'windows' ? 'var(--bg-card)' : 'transparent',
                   color: osTab === 'windows' ? 'var(--text-primary)' : 'var(--text-secondary)',
+                  boxShadow: osTab === 'windows' ? '0 1px 2px rgba(0, 0, 0, 0.08)' : 'none',
                 }}
               >
                 Windows (PowerShell)
@@ -227,22 +225,39 @@ export function QuickConnectModal({
           >
             <Terminal
               className="h-4 w-4 shrink-0 mt-0.5"
-              style={{ color: 'var(--text-secondary)' }}
+              style={{ color: 'var(--accent)' }}
               aria-hidden="true"
             />
-            <code className="text-xs font-mono break-all select-all leading-relaxed">
+            <code className="text-xs font-mono-num break-all select-all leading-relaxed">
               {loadingCode ? m.quickConnect.generatingCommand : command}
             </code>
           </div>
         </div>
 
         {error && (
-          <div className="rounded-xl bg-red-500/10 px-3 py-2 text-xs text-red-500">{error}</div>
+          <div
+            role="alert"
+            className="rounded-xl px-3 py-2 text-xs font-medium"
+            style={{
+              backgroundColor: 'var(--danger-soft)',
+              color: 'var(--danger)',
+              border: '1px solid color-mix(in srgb, var(--danger) 28%, transparent)',
+            }}
+          >
+            {error}
+          </div>
         )}
 
         {/* Live Pairing Status */}
         {session?.status === 'claimed' ? (
-          <div className="rounded-xl bg-emerald-500/12 px-4 py-3 flex items-center gap-2.5 text-xs text-emerald-500">
+          <div
+            className="rounded-xl px-4 py-3 flex items-center gap-2.5 text-xs font-medium"
+            style={{
+              backgroundColor: 'var(--cost-soft)',
+              color: 'var(--cost-accent)',
+              border: '1px solid color-mix(in srgb, var(--cost-accent) 28%, transparent)',
+            }}
+          >
             <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>
               {m.quickConnect.connectedMsg(session.claimedDevice?.name ?? session.deviceName ?? '')}
@@ -250,15 +265,11 @@ export function QuickConnectModal({
           </div>
         ) : (
           <div
-            className="rounded-xl px-4 py-3 flex items-center justify-between gap-3 text-xs"
-            style={{
-              backgroundColor: 'var(--bg-subtle)',
-              border: '1px solid var(--border-subtle)',
-              color: 'var(--text-secondary)',
-            }}
+            className="recessed-well px-4 py-3 flex items-center justify-between gap-3 text-xs"
+            style={{ color: 'var(--text-secondary)' }}
           >
-            <span className="inline-flex items-center gap-2">
-              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+            <span className="inline-flex items-center gap-2 font-mono-num">
+              <Loader2 className="h-3.5 w-3.5 animate-spin" style={{ color: 'var(--accent)' }} aria-hidden="true" />
               <span>{m.quickConnect.waitingMsg(code)}</span>
             </span>
             <button

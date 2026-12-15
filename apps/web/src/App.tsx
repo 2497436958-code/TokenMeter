@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   normalizeModelIdentity,
   type BreakdownRow,
@@ -38,8 +38,29 @@ import { ThemeToggle } from './components/ThemeToggle.js';
 import { TrendChart } from './components/TrendChart.js';
 import { toolDisplayName } from './format.js';
 import { useI18n } from './i18n.js';
+import { gsap, MOTION, useGSAP } from './motion.js';
 
 type ActiveTab = 'overview' | 'breakdown' | 'devices' | 'events';
+
+function BrandMark() {
+  return (
+    <span
+      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px]"
+      style={{
+        background: 'linear-gradient(145deg, var(--accent), color-mix(in srgb, var(--accent) 72%, #0f172a))',
+        boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.22), 0 2px 6px rgba(14, 116, 144, 0.24)',
+      }}
+      aria-hidden="true"
+    >
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+        <rect x="3" y="10" width="3.5" height="7" rx="1" fill="#ffffff" opacity="0.88" />
+        <rect x="8.25" y="6.5" width="3.5" height="10.5" rx="1" fill="#ffffff" opacity="0.96" />
+        <rect x="13.5" y="3" width="3.5" height="14" rx="1" fill="#ffffff" />
+        <rect x="13.5" y="3" width="3.5" height="3" rx="1" fill="#34d399" />
+      </svg>
+    </span>
+  );
+}
 
 function formatCustomSpan(fallbackLabel: string, fromIso?: string, toIso?: string): string {
   if (!fromIso || !toIso) return fallbackLabel;
@@ -88,6 +109,14 @@ export function App() {
     name: string;
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const appRef = useRef<HTMLDivElement>(null);
+  const navRef = useRef<HTMLElement>(null);
+  const navIndicatorRef = useRef<HTMLSpanElement>(null);
+  const navBtnRefs = useRef<Partial<Record<ActiveTab, HTMLButtonElement | null>>>({});
+  const tabPanelRef = useRef<HTMLDivElement>(null);
+  const syncNoticeRef = useRef<HTMLDivElement>(null);
+  const isFirstTabRender = useRef(true);
 
   const filters: FilterParams = {
     range,
@@ -155,6 +184,117 @@ export function App() {
     };
   }, [loadAll]);
 
+  // Orchestrated initial shell entrance
+  useGSAP(
+    () => {
+      const mm = gsap.matchMedia();
+      mm.add({ reduceMotion: '(prefers-reduced-motion: reduce)' }, (context) => {
+        if (context.conditions?.reduceMotion) return;
+        gsap.from('.tm-boot-stage', {
+          opacity: 0,
+          y: 10,
+          duration: MOTION.base,
+          stagger: 0.055,
+          ease: MOTION.easeOut,
+          clearProps: 'transform,opacity',
+        });
+      });
+    },
+    { scope: appRef },
+  );
+
+  // Sliding active tab indicator (compositor x + scaleX only)
+  useGSAP(
+    () => {
+      const indicator = navIndicatorRef.current;
+      const activeBtn = navBtnRefs.current[tab];
+      if (!indicator || !activeBtn) return;
+
+      const updatePosition = (instant: boolean) => {
+        const x = activeBtn.offsetLeft;
+        const y = activeBtn.offsetTop;
+        const width = activeBtn.offsetWidth;
+        const height = activeBtn.offsetHeight;
+        if (width <= 0 || height <= 0) return;
+        gsap.to(indicator, {
+          x,
+          y,
+          width,
+          height,
+          opacity: 1,
+          duration: instant ? 0 : 0.24,
+          ease: MOTION.easeOut,
+          overwrite: 'auto',
+        });
+      };
+
+      const mm = gsap.matchMedia();
+      mm.add({ reduceMotion: '(prefers-reduced-motion: reduce)' }, (context) => {
+        updatePosition(Boolean(context.conditions?.reduceMotion));
+      });
+
+      const ro =
+        typeof ResizeObserver !== 'undefined' && navRef.current
+          ? new ResizeObserver(() => updatePosition(true))
+          : null;
+      if (ro && navRef.current) ro.observe(navRef.current);
+      return () => ro?.disconnect();
+    },
+    { scope: navRef, dependencies: [tab, locale] },
+  );
+
+  // Tab switch crossfade
+  useGSAP(
+    () => {
+      if (isFirstTabRender.current) {
+        isFirstTabRender.current = false;
+        return;
+      }
+      const panel = tabPanelRef.current;
+      if (!panel) return;
+      const mm = gsap.matchMedia();
+      mm.add({ reduceMotion: '(prefers-reduced-motion: reduce)' }, (context) => {
+        if (context.conditions?.reduceMotion) return;
+        gsap.fromTo(
+          panel,
+          { opacity: 0, y: 6 },
+          {
+            opacity: 1,
+            y: 0,
+            duration: 0.22,
+            ease: MOTION.easeSnappy,
+            overwrite: 'auto',
+            clearProps: 'transform,opacity',
+          },
+        );
+      });
+    },
+    { scope: appRef, dependencies: [tab] },
+  );
+
+  // Sync notice toast reveal
+  useGSAP(
+    () => {
+      if (!syncNotice || !syncNoticeRef.current) return;
+      const mm = gsap.matchMedia();
+      mm.add({ reduceMotion: '(prefers-reduced-motion: reduce)' }, (context) => {
+        if (context.conditions?.reduceMotion) return;
+        gsap.fromTo(
+          syncNoticeRef.current,
+          { opacity: 0, y: -6 },
+          {
+            opacity: 1,
+            y: 0,
+            duration: 0.22,
+            ease: MOTION.easeOut,
+            clearProps: 'transform,opacity',
+          },
+        );
+      });
+    },
+    { scope: appRef, dependencies: [syncNotice] },
+  );
+
   const handleDesktopSync = async () => {
     setSyncingLocal(true);
     setSyncNotice(null);
@@ -189,35 +329,37 @@ export function App() {
     !loading && overview && overview.deviceCount === 0 && overview.totals.eventCount === 0;
 
   return (
-    <div className="min-h-dvh flex flex-col">
+    <div ref={appRef} className="min-h-dvh flex flex-col">
+      <a href="#main-content" className="skip-link">
+        {locale === 'zh' ? '跳到主内容' : 'Skip to main content'}
+      </a>
+
       {/* Header */}
       <header
         className="sticky top-0 z-20 backdrop-blur-md"
         style={{
-          backgroundColor: 'color-mix(in srgb, var(--bg-card) 85%, transparent)',
+          backgroundColor: 'color-mix(in srgb, var(--bg-card) 86%, transparent)',
           borderBottom: '1px solid var(--border-subtle)',
         }}
       >
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
           <div className="flex items-center gap-3">
-            <div
-              className="flex h-9 w-9 items-center justify-center rounded-xl font-bold text-white"
-              style={{ backgroundColor: 'var(--accent)' }}
-            >
-              TM
-            </div>
+            <BrandMark />
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="m-0 text-base font-bold leading-tight">TokenMeter</h1>
+                <h1 className="m-0 text-base font-bold leading-tight tracking-tight">TokenMeter</h1>
                 {desktopStatus?.isDesktop && (
                   <span
-                    className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium"
+                    className="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium"
                     style={{
-                      backgroundColor: 'rgba(16, 185, 129, 0.14)',
-                      color: '#10b981',
+                      backgroundColor: 'var(--cost-soft)',
+                      color: 'var(--cost-accent)',
                     }}
                   >
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                    <span
+                      className="tm-live-dot h-1.5 w-1.5 rounded-full"
+                      style={{ backgroundColor: 'var(--cost-accent)' }}
+                    />
                     {m.header.desktopBadge}
                   </span>
                 )}
@@ -228,30 +370,48 @@ export function App() {
             </div>
           </div>
 
-          <nav aria-label={m.header.navAriaLabel} className="flex flex-wrap items-center gap-1.5">
+          <nav
+            ref={navRef}
+            aria-label={m.header.navAriaLabel}
+            className="recessed-well relative flex flex-wrap items-center gap-0.5 p-1"
+          >
+            <span
+              ref={navIndicatorRef}
+              aria-hidden="true"
+              className="pointer-events-none absolute top-0 left-0 rounded-[7px]"
+              style={{
+                width: 0,
+                height: 0,
+                opacity: 0,
+                backgroundColor: 'var(--bg-card)',
+                boxShadow: '0 1px 3px rgba(0, 0, 0, 0.14)',
+              }}
+            />
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = tab === item.id;
               return (
                 <button
                   key={item.id}
+                  ref={(el) => {
+                    navBtnRefs.current[item.id] = el;
+                  }}
                   type="button"
                   onClick={() => setTab(item.id)}
-                  className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium cursor-pointer transition-colors"
+                  aria-current={active ? 'page' : undefined}
+                  className="relative z-10 inline-flex items-center gap-1.5 rounded-[7px] px-3 py-1.5 text-xs sm:text-sm font-medium cursor-pointer border-0 bg-transparent transition-colors"
                   style={{
-                    backgroundColor: active ? 'var(--accent-soft)' : 'transparent',
                     color: active ? 'var(--accent)' : 'var(--text-secondary)',
-                    border: active ? '1px solid var(--accent)' : '1px solid transparent',
                   }}
                 >
-                  <Icon className="h-4 w-4" aria-hidden="true" />
+                  <Icon className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{item.label}</span>
                 </button>
               );
             })}
           </nav>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               onClick={() => {
@@ -283,7 +443,7 @@ export function App() {
                   <button
                     type="button"
                     onClick={() => void window.tokenMeterDesktop?.openDataFolder()}
-                    className="btn-secondary"
+                    className="btn-secondary !px-2.5"
                     aria-label={m.header.openDataFolder}
                     title={m.header.openDataFolder}
                   >
@@ -297,7 +457,7 @@ export function App() {
               type="button"
               onClick={() => void loadAll()}
               disabled={loading}
-              className="btn-secondary"
+              className="btn-secondary !px-2.5"
               aria-label={m.header.refreshData}
               title={m.header.refreshData}
             >
@@ -307,6 +467,12 @@ export function App() {
               />
             </button>
 
+            <span
+              className="mx-0.5 hidden h-5 w-px sm:inline-block"
+              style={{ backgroundColor: 'var(--border-subtle)' }}
+              aria-hidden="true"
+            />
+
             <LanguageToggle />
             <ThemeToggle />
           </div>
@@ -314,50 +480,53 @@ export function App() {
       </header>
 
       {/* Main Content */}
-      <main className="mx-auto w-full max-w-7xl flex-1 space-y-5 px-4 py-5 sm:px-6">
+      <main id="main-content" className="mx-auto w-full max-w-7xl flex-1 space-y-4 px-4 py-5 sm:px-6">
         {/* Filter Bar */}
         <section
           aria-label={m.filters.sectionAriaLabel}
-          className="card-surface p-3.5 flex flex-wrap items-center justify-between gap-3"
+          className="tm-boot-stage card-surface p-3 flex flex-wrap items-center justify-between gap-2.5"
         >
           <div className="flex flex-wrap items-center gap-2">
             <div
-              className="inline-flex rounded-lg p-1"
-              style={{
-                backgroundColor: 'var(--bg-subtle)',
-                border: '1px solid var(--border-subtle)',
-              }}
+              className="recessed-well inline-flex flex-wrap items-center gap-0.5 p-1"
               role="group"
               aria-label={m.filters.rangeAriaLabel}
             >
-              {rangeOptions.map((opt) => (
-                <button
-                  key={opt.key}
-                  type="button"
-                  onClick={() => {
-                    setRange(opt.key);
-                    setPage(1);
-                  }}
-                  className="rounded-md px-3 py-1 text-xs font-medium cursor-pointer border-0 transition-colors"
-                  style={{
-                    backgroundColor: range === opt.key ? 'var(--bg-card)' : 'transparent',
-                    color: range === opt.key ? 'var(--text-primary)' : 'var(--text-secondary)',
-                  }}
-                >
-                  {opt.label}
-                </button>
-              ))}
+              {rangeOptions.map((opt) => {
+                const active = range === opt.key;
+                return (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      setRange(opt.key);
+                      setPage(1);
+                    }}
+                    className="rounded-md px-2.5 py-1 text-xs font-medium cursor-pointer border-0 transition-colors"
+                    style={{
+                      backgroundColor: active ? 'var(--bg-card)' : 'transparent',
+                      color: active ? 'var(--text-primary)' : 'var(--text-secondary)',
+                      boxShadow: active ? '0 1px 2px rgba(0, 0, 0, 0.08)' : 'none',
+                    }}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
               <button
                 type="button"
+                aria-pressed={range === 'custom'}
                 onClick={() => setDatePickerOpen(true)}
-                className="inline-flex items-center gap-1 rounded-md px-3 py-1 text-xs font-medium cursor-pointer border-0 transition-colors"
+                className="inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium cursor-pointer border-0 transition-colors"
                 style={{
                   backgroundColor: range === 'custom' ? 'var(--bg-card)' : 'transparent',
                   color: range === 'custom' ? 'var(--accent)' : 'var(--text-secondary)',
+                  boxShadow: range === 'custom' ? '0 1px 2px rgba(0, 0, 0, 0.08)' : 'none',
                 }}
               >
                 <CalendarRange className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>
+                <span className={range === 'custom' ? 'font-mono-num' : undefined}>
                   {range === 'custom'
                     ? formatCustomSpan(m.filters.custom, customFrom, customTo)
                     : m.filters.custom}
@@ -401,11 +570,11 @@ export function App() {
 
             {model && (
               <span
-                className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs"
+                className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium"
                 style={{
                   backgroundColor: 'var(--accent-soft)',
                   color: 'var(--accent)',
-                  border: '1px solid var(--accent)',
+                  border: '1px solid color-mix(in srgb, var(--accent) 45%, transparent)',
                 }}
               >
                 <ModelLogo model={model} size={14} />
@@ -415,7 +584,7 @@ export function App() {
                 <button
                   type="button"
                   onClick={() => setModel(undefined)}
-                  className="bg-transparent border-0 p-0 cursor-pointer text-inherit flex items-center"
+                  className="bg-transparent border-0 p-0.5 cursor-pointer text-inherit flex items-center rounded hover:opacity-80"
                   aria-label={m.filters.clearModelAriaLabel}
                 >
                   <X className="h-3.5 w-3.5" aria-hidden="true" />
@@ -433,7 +602,7 @@ export function App() {
                 setModel(undefined);
                 setPage(1);
               }}
-              className="btn-secondary text-xs !py-1"
+              className="btn-secondary text-xs !py-1.5"
             >
               {m.filters.clearFilters}
             </button>
@@ -441,19 +610,37 @@ export function App() {
         </section>
 
         {syncNotice && (
-          <div className="rounded-xl bg-emerald-500/10 px-4 py-2.5 text-xs text-emerald-500">
+          <div
+            ref={syncNoticeRef}
+            role="status"
+            aria-live="polite"
+            className="rounded-xl px-4 py-2.5 text-xs font-medium"
+            style={{
+              backgroundColor: 'var(--cost-soft)',
+              color: 'var(--cost-accent)',
+              border: '1px solid color-mix(in srgb, var(--cost-accent) 28%, transparent)',
+            }}
+          >
             {syncNotice}
           </div>
         )}
 
         {error && (
-          <div className="rounded-xl bg-red-500/10 px-4 py-3 text-sm text-red-500">
+          <div
+            role="alert"
+            className="rounded-xl px-4 py-3 text-sm font-medium"
+            style={{
+              backgroundColor: 'var(--danger-soft)',
+              color: 'var(--danger)',
+              border: '1px solid color-mix(in srgb, var(--danger) 28%, transparent)',
+            }}
+          >
             {error}
           </div>
         )}
 
         {showEmptyWelcome && tab === 'overview' && (
-          <section className="card-surface p-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <section className="tm-boot-stage card-surface p-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h2 className="m-0 text-base font-semibold">{m.app.welcomeTitle}</h2>
               <p className="m-0 mt-1 text-sm" style={{ color: 'var(--text-secondary)' }}>
@@ -475,74 +662,78 @@ export function App() {
           </section>
         )}
 
-        <StatCards overview={overview} />
+        <div className="tm-boot-stage">
+          <StatCards overview={overview} />
+        </div>
 
-        {tab === 'overview' && (
-          <div className="space-y-5">
-            <TrendChart series={series} />
-            <CalendarHeatmap
-              heatmap={heatmap}
-              days={heatmapDays}
-              onDaysChange={setHeatmapDays}
-            />
-            <DevicePanel
-              devices={devices}
-              selectedDeviceId={filters.deviceId}
-              onSelectDevice={(id) => {
-                setDeviceId(id);
-                setPage(1);
-              }}
-              onManageDevices={() => setTab('devices')}
-            />
+        <div ref={tabPanelRef} className="tm-boot-stage">
+          {tab === 'overview' && (
+            <div className="space-y-4">
+              <TrendChart series={series} />
+              <CalendarHeatmap
+                heatmap={heatmap}
+                days={heatmapDays}
+                onDaysChange={setHeatmapDays}
+              />
+              <DevicePanel
+                devices={devices}
+                selectedDeviceId={filters.deviceId}
+                onSelectDevice={(id) => {
+                  setDeviceId(id);
+                  setPage(1);
+                }}
+                onManageDevices={() => setTab('devices')}
+              />
+              <BreakdownTables
+                models={models}
+                tools={tools}
+                selectedModel={model}
+                selectedTool={tool}
+                onSelectModel={(mKey) => {
+                  setModel(mKey);
+                  setPage(1);
+                }}
+                onSelectTool={(tKey) => {
+                  setTool(tKey);
+                  setPage(1);
+                }}
+              />
+            </div>
+          )}
+
+          {tab === 'breakdown' && (
             <BreakdownTables
               models={models}
               tools={tools}
               selectedModel={model}
               selectedTool={tool}
-              onSelectModel={(m) => {
-                setModel(m);
+              onSelectModel={(mKey) => {
+                setModel(mKey);
                 setPage(1);
               }}
-              onSelectTool={(t) => {
-                setTool(t);
+              onSelectTool={(tKey) => {
+                setTool(tKey);
                 setPage(1);
               }}
             />
-          </div>
-        )}
+          )}
 
-        {tab === 'breakdown' && (
-          <BreakdownTables
-            models={models}
-            tools={tools}
-            selectedModel={model}
-            selectedTool={tool}
-            onSelectModel={(m) => {
-              setModel(m);
-              setPage(1);
-            }}
-            onSelectTool={(t) => {
-              setTool(t);
-              setPage(1);
-            }}
-          />
-        )}
+          {tab === 'devices' && (
+            <DeviceManager
+              devices={devices}
+              lanUrls={desktopStatus?.lanUrls}
+              onQuickConnect={(dev) => {
+                setQuickConnectTarget({ id: dev.id, name: dev.name });
+                setQuickConnectOpen(true);
+              }}
+              onChanged={loadAll}
+            />
+          )}
 
-        {tab === 'devices' && (
-          <DeviceManager
-            devices={devices}
-            lanUrls={desktopStatus?.lanUrls}
-            onQuickConnect={(dev) => {
-              setQuickConnectTarget({ id: dev.id, name: dev.name });
-              setQuickConnectOpen(true);
-            }}
-            onChanged={loadAll}
-          />
-        )}
-
-        {tab === 'events' && (
-          <EventsTable events={events} page={page} onPageChange={(p) => setPage(p)} />
-        )}
+          {tab === 'events' && (
+            <EventsTable events={events} page={page} onPageChange={(p) => setPage(p)} />
+          )}
+        </div>
       </main>
 
       <QuickConnectModal

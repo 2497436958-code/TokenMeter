@@ -243,28 +243,29 @@ export function DateRangePickerModal({
                 cell.dateStr >= startDate &&
                 cell.dateStr <= endDate;
 
-              return (
-                <button
-                  key={cell.dateStr}
-                  type="button"
-                  onClick={() => handleDayClick(cell.dateStr)}
-                  className="h-8 rounded-lg text-xs tabular-nums cursor-pointer border-0 transition-colors font-medium"
-                  style={{
-                    backgroundColor: isEdge
-                      ? 'var(--accent)'
-                      : inRange
-                        ? 'var(--accent-soft)'
-                        : 'transparent',
-                    color: isEdge
-                      ? '#ffffff'
-                      : inRange
+                return (
+                  <button
+                    key={cell.dateStr}
+                    type="button"
+                    aria-pressed={isEdge}
+                    onClick={() => handleDayClick(cell.dateStr)}
+                    className="h-8 rounded-lg text-xs font-mono-num cursor-pointer border-0 transition-colors font-semibold"
+                    style={{
+                      backgroundColor: isEdge
                         ? 'var(--accent)'
-                        : 'var(--text-primary)',
-                  }}
-                >
-                  {cell.day}
-                </button>
-              );
+                        : inRange
+                          ? 'var(--accent-soft)'
+                          : 'transparent',
+                      color: isEdge
+                        ? 'var(--on-accent)'
+                        : inRange
+                          ? 'var(--accent)'
+                          : 'var(--text-primary)',
+                    }}
+                  >
+                    {cell.day}
+                  </button>
+                );
             })}
           </div>
           <p className="m-0 mt-2 text-[11px]" style={{ color: 'var(--text-muted)' }}>
@@ -320,7 +321,15 @@ export function DateRangePickerModal({
         </div>
 
         {errorMsg && (
-          <div className="rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-500">
+          <div
+            role="alert"
+            className="rounded-lg px-3 py-2 text-xs font-medium"
+            style={{
+              backgroundColor: 'var(--danger-soft)',
+              color: 'var(--danger)',
+              border: '1px solid color-mix(in srgb, var(--danger) 28%, transparent)',
+            }}
+          >
             {errorMsg}
           </div>
         )}
