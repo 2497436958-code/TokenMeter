@@ -90,7 +90,7 @@ export function ThemeToggle() {
       ) : (
         <Moon className="h-4 w-4" style={{ color: 'var(--text-secondary)' }} aria-hidden="true" />
       )}
-      <span className="hidden sm:inline">
+      <span className="hidden xl:inline">
         {renderedScheme === 'dark' ? m.theme.lightShort : m.theme.darkShort}
       </span>
     </button>

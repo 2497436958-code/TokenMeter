@@ -117,6 +117,10 @@ export function App() {
   const tabPanelRef = useRef<HTMLDivElement>(null);
   const syncNoticeRef = useRef<HTMLDivElement>(null);
   const isFirstTabRender = useRef(true);
+  const loadFailedRef = useRef(m.app.loadFailed);
+  loadFailedRef.current = m.app.loadFailed;
+  const prevLocaleRef = useRef(locale);
+  const indicatorInitializedRef = useRef(false);
 
   const filters: FilterParams = {
     range,
@@ -160,11 +164,11 @@ export function App() {
       setTools(tls);
       setEvents(evs);
     } catch (err) {
-      setError(err instanceof Error ? err.message : m.app.loadFailed);
+      setError(err instanceof Error ? err.message : loadFailedRef.current);
     } finally {
       setLoading(false);
     }
-  }, [range, customFrom, customTo, heatmapDays, deviceId, tool, model, page, m]);
+  }, [range, customFrom, customTo, heatmapDays, deviceId, tool, model, page]);
 
   useEffect(() => {
     void loadAll();
@@ -203,12 +207,15 @@ export function App() {
     { scope: appRef },
   );
 
-  // Sliding active tab indicator (compositor x + scaleX only)
+  // Sliding active tab indicator (synced across tab switches, locale changes, font swap & resizes)
   useGSAP(
     () => {
       const indicator = navIndicatorRef.current;
       const activeBtn = navBtnRefs.current[tab];
       if (!indicator || !activeBtn) return;
+
+      const localeChanged = prevLocaleRef.current !== locale;
+      prevLocaleRef.current = locale;
 
       const updatePosition = (instant: boolean) => {
         const x = activeBtn.offsetLeft;
@@ -216,13 +223,21 @@ export function App() {
         const width = activeBtn.offsetWidth;
         const height = activeBtn.offsetHeight;
         if (width <= 0 || height <= 0) return;
+
+        if (instant || !indicatorInitializedRef.current) {
+          gsap.killTweensOf(indicator);
+          gsap.set(indicator, { x, y, width, height, opacity: 1 });
+          indicatorInitializedRef.current = true;
+          return;
+        }
+
         gsap.to(indicator, {
           x,
           y,
           width,
           height,
           opacity: 1,
-          duration: instant ? 0 : 0.24,
+          duration: 0.24,
           ease: MOTION.easeOut,
           overwrite: 'auto',
         });
@@ -230,15 +245,36 @@ export function App() {
 
       const mm = gsap.matchMedia();
       mm.add({ reduceMotion: '(prefers-reduced-motion: reduce)' }, (context) => {
-        updatePosition(Boolean(context.conditions?.reduceMotion));
+        const reduceMotion = Boolean(context.conditions?.reduceMotion);
+        updatePosition(reduceMotion || localeChanged);
       });
 
+      let rafId = 0;
+      if (localeChanged) {
+        rafId = requestAnimationFrame(() => updatePosition(true));
+      }
+
+      let disposed = false;
+      if (typeof document !== 'undefined' && document.fonts?.ready) {
+        void document.fonts.ready.then(() => {
+          if (!disposed) updatePosition(true);
+        });
+      }
+
       const ro =
-        typeof ResizeObserver !== 'undefined' && navRef.current
+        typeof ResizeObserver !== 'undefined'
           ? new ResizeObserver(() => updatePosition(true))
           : null;
-      if (ro && navRef.current) ro.observe(navRef.current);
-      return () => ro?.disconnect();
+      if (ro) {
+        if (navRef.current) ro.observe(navRef.current);
+        ro.observe(activeBtn);
+      }
+
+      return () => {
+        disposed = true;
+        if (rafId) cancelAnimationFrame(rafId);
+        ro?.disconnect();
+      };
     },
     { scope: navRef, dependencies: [tab, locale] },
   );
@@ -342,15 +378,15 @@ export function App() {
           borderBottom: '1px solid var(--border-subtle)',
         }}
       >
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
-          <div className="flex items-center gap-3">
+        <div className="mx-auto flex max-w-7xl flex-wrap lg:flex-nowrap items-center justify-between gap-2.5 px-4 py-2.5 sm:px-6">
+          <div className="flex items-center gap-2.5 min-w-0 shrink-0">
             <BrandMark />
-            <div>
+            <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <h1 className="m-0 text-base font-bold leading-tight tracking-tight">TokenMeter</h1>
                 {desktopStatus?.isDesktop && (
                   <span
-                    className="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium"
+                    className="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium whitespace-nowrap"
                     style={{
                       backgroundColor: 'var(--cost-soft)',
                       color: 'var(--cost-accent)',
@@ -364,7 +400,10 @@ export function App() {
                   </span>
                 )}
               </div>
-              <p className="m-0 text-xs" style={{ color: 'var(--text-secondary)' }}>
+              <p
+                className="m-0 text-xs truncate max-w-[180px] xl:max-w-none hidden sm:block"
+                style={{ color: 'var(--text-secondary)' }}
+              >
                 {m.header.subtitle}
               </p>
             </div>
@@ -373,16 +412,13 @@ export function App() {
           <nav
             ref={navRef}
             aria-label={m.header.navAriaLabel}
-            className="recessed-well relative flex flex-wrap items-center gap-0.5 p-1"
+            className="recessed-well relative flex flex-wrap sm:flex-nowrap items-center gap-0.5 p-1 max-w-full lg:shrink-0"
           >
             <span
               ref={navIndicatorRef}
               aria-hidden="true"
-              className="pointer-events-none absolute top-0 left-0 rounded-[7px]"
+              className="pointer-events-none absolute top-0 left-0 rounded-[7px] opacity-0"
               style={{
-                width: 0,
-                height: 0,
-                opacity: 0,
                 backgroundColor: 'var(--bg-card)',
                 boxShadow: '0 1px 3px rgba(0, 0, 0, 0.14)',
               }}
@@ -399,7 +435,7 @@ export function App() {
                   type="button"
                   onClick={() => setTab(item.id)}
                   aria-current={active ? 'page' : undefined}
-                  className="relative z-10 inline-flex items-center gap-1.5 rounded-[7px] px-3 py-1.5 text-xs sm:text-sm font-medium cursor-pointer border-0 bg-transparent transition-colors"
+                  className="relative z-10 inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-[7px] px-2.5 py-1.5 text-[13px] font-medium cursor-pointer border-0 bg-transparent transition-colors"
                   style={{
                     color: active ? 'var(--accent)' : 'var(--text-secondary)',
                   }}
@@ -411,14 +447,14 @@ export function App() {
             })}
           </nav>
 
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 max-w-full lg:shrink-0">
             <button
               type="button"
               onClick={() => {
                 setQuickConnectTarget(null);
                 setQuickConnectOpen(true);
               }}
-              className="btn-primary text-xs"
+              className="btn-primary text-xs whitespace-nowrap"
             >
               <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{m.header.connectDevice}</span>
@@ -430,7 +466,7 @@ export function App() {
                   type="button"
                   disabled={syncingLocal}
                   onClick={handleDesktopSync}
-                  className="btn-secondary text-xs"
+                  className="btn-secondary text-xs whitespace-nowrap"
                   title={m.header.syncLocalTitle}
                 >
                   <RotateCw
