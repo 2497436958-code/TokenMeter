@@ -18,11 +18,20 @@ export interface CollectorState {
   lastSyncAt?: string;
 }
 
+const LEGACY_DEFAULT_TOOLS = [
+  'cc-switch',
+  'claude-code',
+  'codex',
+  'gemini-cli',
+  'opencode',
+  'cursor',
+];
+
 const DEFAULT_CONFIG: CollectorConfig = {
   serverUrl: 'http://127.0.0.1:3100',
   apiKey: '',
   intervalSeconds: 30,
-  enabledTools: ['cc-switch', 'claude-code', 'codex', 'gemini-cli', 'opencode', 'cursor'],
+  enabledTools: ['cc-switch', 'antigravity', 'claude-code', 'codex', 'gemini-cli', 'opencode', 'cursor'],
   customDirs: [],
 };
 
@@ -57,14 +66,24 @@ export function loadConfig(): CollectorConfig {
   }
   try {
     const raw = JSON.parse(fs.readFileSync(cfgPath, 'utf8')) as Partial<CollectorConfig>;
+    const enabledTools =
+      Array.isArray(raw.enabledTools) && raw.enabledTools.length > 0
+        ? [...raw.enabledTools]
+        : [...DEFAULT_CONFIG.enabledTools];
+    if (
+      Array.isArray(raw.enabledTools) &&
+      raw.enabledTools.length === LEGACY_DEFAULT_TOOLS.length &&
+      LEGACY_DEFAULT_TOOLS.every((t) => raw.enabledTools!.includes(t)) &&
+      !enabledTools.includes('antigravity')
+    ) {
+      enabledTools.push('antigravity');
+    }
+
     return {
       serverUrl: (raw.serverUrl || DEFAULT_CONFIG.serverUrl).replace(/\/+$/, ''),
       apiKey: raw.apiKey || '',
       intervalSeconds: Math.max(5, Number(raw.intervalSeconds || DEFAULT_CONFIG.intervalSeconds)),
-      enabledTools:
-        Array.isArray(raw.enabledTools) && raw.enabledTools.length > 0
-          ? raw.enabledTools
-          : [...DEFAULT_CONFIG.enabledTools],
+      enabledTools,
       customDirs: Array.isArray(raw.customDirs) ? raw.customDirs : [],
     };
   } catch {

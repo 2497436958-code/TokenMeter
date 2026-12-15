@@ -7,6 +7,9 @@ export interface FileCursorState {
   size: number;
   mtimeMs: number;
   offset: number;
+  lastModel?: string;
+  lastProject?: string | null;
+  lastSessionId?: string;
   lastCumulative?: {
     input: number;
     output: number;

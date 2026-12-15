@@ -92,6 +92,126 @@ function tableExists(db: SqliteDatabaseSync, tableName: string): boolean {
   return Boolean(row?.ok);
 }
 
+export interface CcSwitchCoverage {
+  rawBySignature: Map<string, number[]>;
+  rollupDatesByTool: Map<string, Set<string>>;
+}
+
+function toLocalDateStr(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function getCcSwitchCoverage(): CcSwitchCoverage {
+  const rawBySignature = new Map<string, number[]>();
+  const rollupDatesByTool = new Map<string, Set<string>>();
+  if (!DatabaseSyncCtor) return { rawBySignature, rollupDatesByTool };
+
+  const dbPath = getCcSwitchDbPath();
+  if (!fs.existsSync(dbPath)) return { rawBySignature, rollupDatesByTool };
+
+  let db: SqliteDatabaseSync | null = null;
+  try {
+    db = new DatabaseSyncCtor(dbPath, { readOnly: true });
+    const rawLocalDates = new Set<string>();
+
+    if (tableExists(db, 'proxy_request_logs')) {
+      const rows = db
+        .prepare(
+          `SELECT app_type, input_tokens, output_tokens, cache_read_tokens, cache_creation_tokens, input_token_semantics, created_at
+           FROM proxy_request_logs
+           WHERE (COALESCE(input_tokens, 0) + COALESCE(output_tokens, 0) + COALESCE(cache_read_tokens, 0) + COALESCE(cache_creation_tokens, 0)) > 0`,
+        )
+        .all() as Array<{
+        app_type: string;
+        input_tokens: number;
+        output_tokens: number;
+        cache_read_tokens: number;
+        cache_creation_tokens: number;
+        input_token_semantics: number;
+        created_at: number;
+      }>;
+
+      for (const r of rows) {
+        if (!r.app_type) continue;
+        const tool = normalizeCcSwitchTool(r.app_type);
+        const cacheRead = toSafeInt(r.cache_read_tokens);
+        const cacheWrite = toSafeInt(r.cache_creation_tokens);
+        const output = toSafeInt(r.output_tokens);
+        const input = resolveUncachedInput(
+          toSafeInt(r.input_tokens),
+          cacheRead,
+          Number(r.input_token_semantics ?? 0),
+          r.app_type,
+        );
+        const tsRaw = Number(r.created_at || 0);
+        const tsSec = tsRaw > 1e12 ? Math.round(tsRaw / 1000) : Math.round(tsRaw);
+        const sig = `${tool}|${input}|${output}|${cacheRead}|${cacheWrite}`;
+        let list = rawBySignature.get(sig);
+        if (!list) {
+          list = [];
+          rawBySignature.set(sig, list);
+        }
+        list.push(tsSec);
+        if (tsSec > 0) {
+          rawLocalDates.add(`${toLocalDateStr(new Date(tsSec * 1000))}|${tool}`);
+        }
+      }
+    }
+
+    if (tableExists(db, 'usage_daily_rollups')) {
+      const rows = db
+        .prepare('SELECT DISTINCT date, app_type FROM usage_daily_rollups')
+        .all() as Array<{ date: string; app_type: string }>;
+      for (const r of rows) {
+        if (!r.date || !r.app_type) continue;
+        const tool = normalizeCcSwitchTool(r.app_type);
+        if (rawLocalDates.has(`${r.date}|${tool}`)) continue;
+        let dates = rollupDatesByTool.get(tool);
+        if (!dates) {
+          dates = new Set<string>();
+          rollupDatesByTool.set(tool, dates);
+        }
+        dates.add(r.date);
+      }
+    }
+  } catch {
+    // Ignore transient read errors
+  } finally {
+    db?.close();
+  }
+
+  return { rawBySignature, rollupDatesByTool };
+}
+
+export function isEventCoveredByCcSwitch(
+  ev: IngestEventPayload,
+  coverage: CcSwitchCoverage,
+): boolean {
+  const dt = new Date(ev.recordedAt);
+  const ms = dt.getTime();
+  if (Number.isNaN(ms)) return false;
+
+  const localDate = toLocalDateStr(dt);
+  if (coverage.rollupDatesByTool.get(ev.tool)?.has(localDate)) {
+    return true;
+  }
+
+  const sig = `${ev.tool}|${ev.inputTokens}|${ev.outputTokens}|${ev.cacheReadTokens ?? 0}|${ev.cacheWriteTokens ?? 0}`;
+  const candidates = coverage.rawBySignature.get(sig);
+  if (!candidates || candidates.length === 0) return false;
+
+  const evSec = Math.round(ms / 1000);
+  for (const ccSec of candidates) {
+    if (Math.abs(evSec - ccSec) <= 30) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export function getCcSwitchCoveredTools(): Set<string> {
   const covered = new Set<string>();
   if (!DatabaseSyncCtor) return covered;

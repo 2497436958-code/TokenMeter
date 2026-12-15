@@ -1,6 +1,11 @@
 import type { IngestEventPayload } from '@token-meter/shared';
 import type { CollectorState } from '../config.js';
-import { ccSwitchParser, getCcSwitchCoveredTools } from './cc-switch.js';
+import { antigravityParser } from './antigravity.js';
+import {
+  ccSwitchParser,
+  getCcSwitchCoverage,
+  isEventCoveredByCcSwitch,
+} from './cc-switch.js';
 import { claudeParser } from './claude.js';
 import { codexParser } from './codex.js';
 import { cursorCustomParser } from './cursor.js';
@@ -10,6 +15,7 @@ import type { FileCursorState, LogParser } from './types.js';
 
 export const ALL_PARSERS: LogParser[] = [
   ccSwitchParser,
+  antigravityParser,
   claudeParser,
   codexParser,
   geminiParser,
@@ -39,9 +45,10 @@ export function scanAllTools(
       : null;
 
   const ccSwitchEnabled = !enabledSet || enabledSet.has(ccSwitchParser.id);
-  const coveredByCcSwitch = ccSwitchEnabled ? getCcSwitchCoveredTools() : new Set<string>();
+  const ccSwitchCoverage = ccSwitchEnabled ? getCcSwitchCoverage() : null;
 
   const events: IngestEventPayload[] = [];
+  const seenEventIds = new Set<string>();
   const nextFiles: Record<string, FileCursorState> = {};
   const byTool: ScanSummary['byTool'] = [];
 
@@ -49,14 +56,30 @@ export function scanAllTools(
     if (enabledSet && !enabledSet.has(parser.id)) {
       continue;
     }
-    if (parser.id !== ccSwitchParser.id && coveredByCcSwitch.has(parser.id)) {
-      continue;
-    }
+
     const res = parser.parse(state.files, { customDirs: options?.customDirs });
     Object.assign(nextFiles, res.nextFiles);
-    events.push(...res.events);
 
-    const totalTokens = res.events.reduce(
+    const filteredEvents: IngestEventPayload[] = [];
+    for (const ev of res.events) {
+      if (seenEventIds.has(ev.eventId)) {
+        continue;
+      }
+      if (
+        parser.id !== ccSwitchParser.id &&
+        ccSwitchCoverage &&
+        ev.tool !== 'antigravity' &&
+        isEventCoveredByCcSwitch(ev, ccSwitchCoverage)
+      ) {
+        continue;
+      }
+      seenEventIds.add(ev.eventId);
+      filteredEvents.push(ev);
+    }
+
+    events.push(...filteredEvents);
+
+    const totalTokens = filteredEvents.reduce(
       (sum, ev) =>
         sum +
         ev.inputTokens +
@@ -70,7 +93,7 @@ export function scanAllTools(
       tool: parser.id,
       displayName: parser.displayName,
       scannedFiles: res.scannedFiles,
-      eventCount: res.events.length,
+      eventCount: filteredEvents.length,
       totalTokens,
     });
   }

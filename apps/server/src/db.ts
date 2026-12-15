@@ -364,6 +364,18 @@ export class TokenMeterDB {
     const checkStmt = this.db.prepare(
       'SELECT device_id FROM usage_events WHERE event_id = ?',
     );
+    const crossSourceStmt = this.db.prepare(`
+      SELECT event_id FROM usage_events
+      WHERE device_id = ?
+        AND tool = ?
+        AND input_tokens = ?
+        AND output_tokens = ?
+        AND cache_read_tokens = ?
+        AND cache_write_tokens = ?
+        AND recorded_at >= ?
+        AND recorded_at <= ?
+      LIMIT 1
+    `);
     const upsertStmt = this.db.prepare(`
       INSERT INTO usage_events (
         event_id, device_id, tool, provider, model,
@@ -400,9 +412,32 @@ export class TokenMeterDB {
         const tool = ev.tool.trim() || 'custom';
         const model = ev.model.trim() || 'unknown';
         const provider = (ev.provider?.trim() || inferProviderFromModel(model, tool)).toLowerCase();
-        const recordedAt = new Date(ev.recordedAt).toISOString();
+        const recordedMs = Date.parse(ev.recordedAt);
+        const recordedAt = new Date(recordedMs).toISOString();
 
         const existing = checkStmt.get(ev.eventId) as { device_id: string } | undefined;
+        if (!existing && Number.isFinite(recordedMs)) {
+          const minIso = new Date(recordedMs - 30_000).toISOString();
+          const maxIso = new Date(recordedMs + 30_000).toISOString();
+          const candidate = crossSourceStmt.get(
+            deviceId,
+            tool,
+            inputTokens,
+            outputTokens,
+            cacheReadTokens,
+            cacheWriteTokens,
+            minIso,
+            maxIso,
+          ) as { event_id: string } | undefined;
+          if (candidate) {
+            const incomingIsCcSwitch = ev.eventId.startsWith('cc-switch_');
+            const existingIsCcSwitch = candidate.event_id.startsWith('cc-switch_');
+            if (incomingIsCcSwitch !== existingIsCcSwitch) {
+              continue;
+            }
+          }
+        }
+
         upsertStmt.run(
           ev.eventId,
           deviceId,

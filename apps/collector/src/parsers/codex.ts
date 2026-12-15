@@ -21,6 +21,21 @@ function getCodexRoots(): string[] {
   return Array.from(new Set(candidates));
 }
 
+function resolveCodexOutputTokens(usage: Record<string, unknown>): number {
+  const out = toSafeInt(usage.output_tokens);
+  const reasoning = toSafeInt(usage.reasoning_output_tokens);
+  const inp = toSafeInt(usage.input_tokens);
+  const tot = toSafeInt(usage.total_tokens);
+
+  if (tot > 0 && inp + out >= tot) {
+    return out;
+  }
+  if (tot > 0 && inp + out + reasoning === tot) {
+    return out + reasoning;
+  }
+  return out;
+}
+
 export const codexParser: LogParser = {
   id: 'codex',
   displayName: 'OpenAI Codex CLI',
@@ -51,9 +66,15 @@ export const codexParser: LogParser = {
 
       scannedFiles += 1;
       const chunk = readAppendedLines(filePath, prev?.offset ?? 0);
-      let currentModel = 'gpt-5-codex';
-      let currentProject: string | null = null;
-      let sessionId = path.basename(filePath, '.jsonl');
+      let currentModel = chunk.resetDetected
+        ? 'gpt-5-codex'
+        : prev?.lastModel || 'gpt-5-codex';
+      let currentProject: string | null = chunk.resetDetected
+        ? null
+        : (prev?.lastProject ?? null);
+      let sessionId = chunk.resetDetected
+        ? path.basename(filePath, '.jsonl')
+        : prev?.lastSessionId || path.basename(filePath, '.jsonl');
       let lastCumulative = chunk.resetDetected
         ? { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }
         : prev?.lastCumulative
@@ -99,39 +120,41 @@ export const codexParser: LogParser = {
         let rawInput = 0;
         let outputTokens = 0;
         let cacheReadTokens = 0;
-        const cacheWriteTokens = 0;
+        let cacheWriteTokens = 0;
 
         if (info.last_token_usage && typeof info.last_token_usage === 'object') {
           const last = info.last_token_usage;
           rawInput = toSafeInt(last.input_tokens);
-          outputTokens = toSafeInt(last.output_tokens) + toSafeInt(last.reasoning_output_tokens);
+          outputTokens = resolveCodexOutputTokens(last);
           cacheReadTokens = toSafeInt(last.cached_input_tokens);
+          cacheWriteTokens = toSafeInt(last.cache_write_input_tokens);
 
           if (info.total_token_usage && typeof info.total_token_usage === 'object') {
             const tot = info.total_token_usage;
             lastCumulative = {
               input: toSafeInt(tot.input_tokens),
-              output: toSafeInt(tot.output_tokens) + toSafeInt(tot.reasoning_output_tokens),
+              output: resolveCodexOutputTokens(tot),
               cacheRead: toSafeInt(tot.cached_input_tokens),
-              cacheWrite: 0,
+              cacheWrite: toSafeInt(tot.cache_write_input_tokens),
             };
           }
         } else if (info.total_token_usage && typeof info.total_token_usage === 'object') {
           const tot = info.total_token_usage;
           const nextCumInput = toSafeInt(tot.input_tokens);
-          const nextCumOutput =
-            toSafeInt(tot.output_tokens) + toSafeInt(tot.reasoning_output_tokens);
+          const nextCumOutput = resolveCodexOutputTokens(tot);
           const nextCumCached = toSafeInt(tot.cached_input_tokens);
+          const nextCumCacheWrite = toSafeInt(tot.cache_write_input_tokens);
 
           rawInput = Math.max(0, nextCumInput - lastCumulative.input);
           outputTokens = Math.max(0, nextCumOutput - lastCumulative.output);
           cacheReadTokens = Math.max(0, nextCumCached - lastCumulative.cacheRead);
+          cacheWriteTokens = Math.max(0, nextCumCacheWrite - lastCumulative.cacheWrite);
 
           lastCumulative = {
             input: nextCumInput,
             output: nextCumOutput,
             cacheRead: nextCumCached,
-            cacheWrite: 0,
+            cacheWrite: nextCumCacheWrite,
           };
         } else {
           continue;
@@ -162,6 +185,9 @@ export const codexParser: LogParser = {
         size: chunk.size,
         mtimeMs: chunk.mtimeMs,
         offset: chunk.newOffset,
+        lastModel: currentModel,
+        lastProject: currentProject,
+        lastSessionId: sessionId,
         lastCumulative,
       };
     }
