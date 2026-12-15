@@ -1,16 +1,19 @@
 {
   "name": "@token-meter/desktop",
+  "productName": "TokenMeter",
   "version": "1.0.0",
+  "description": "Multi-device AI token usage analytics desktop application",
+  "author": "TokenMeter Contributors",
   "private": true,
   "type": "module",
   "main": "dist/main.js",
   "scripts": {
     "icons": "node scripts/generate-icons.mjs",
-    "build": "node scripts/generate-icons.mjs && tsc -p tsconfig.json && node -e \"require('fs').copyFileSync('src/preload.cjs', 'dist/preload.cjs')\"",
+    "build": "node scripts/generate-icons.mjs && tsc -p tsconfig.json --noEmit && node scripts/bundle-main.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "start": "electron .",
     "pack": "electron-builder --config electron-builder.yml --dir",
-    "dist": "electron-builder --config electron-builder.yml"
+    "dist": "electron-builder --config electron-builder.yml --publish never"
   },
   "dependencies": {
     "@token-meter/collector": "*",

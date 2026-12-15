@@ -131,7 +131,46 @@ function renderIcon(size) {
   return encodePngRgba(size, size, buf);
 }
 
+function encodeIco(frames) {
+  const count = frames.length;
+  const header = Buffer.alloc(6);
+  header.writeUInt16LE(0, 0); // reserved
+  header.writeUInt16LE(1, 2); // type: 1 = icon
+  header.writeUInt16LE(count, 4);
+
+  const entries = [];
+  let offset = 6 + count * 16;
+
+  for (const { size, png } of frames) {
+    const entry = Buffer.alloc(16);
+    entry[0] = size >= 256 ? 0 : size;
+    entry[1] = size >= 256 ? 0 : size;
+    entry[2] = 0; // colorCount
+    entry[3] = 0; // reserved
+    entry.writeUInt16LE(1, 4); // planes
+    entry.writeUInt16LE(32, 6); // bitCount
+    entry.writeUInt32LE(png.length, 8);
+    entry.writeUInt32LE(offset, 12);
+    entries.push(entry);
+    offset += png.length;
+  }
+
+  return Buffer.concat([header, ...entries, ...frames.map((f) => f.png)]);
+}
+
 fs.mkdirSync(assetsDir, { recursive: true });
-fs.writeFileSync(path.join(assetsDir, 'icon-256.png'), renderIcon(256));
-fs.writeFileSync(path.join(assetsDir, 'tray-icon.png'), renderIcon(32));
-console.log('[TokenMeter] 生成桌面端图标完成: assets/icon-256.png, assets/tray-icon.png');
+const icon256 = renderIcon(256);
+const icon512 = renderIcon(512);
+const trayIcon = renderIcon(32);
+const icoFrames = [16, 24, 32, 48, 64, 128, 256].map((size) => ({
+  size,
+  png: size === 256 ? icon256 : size === 32 ? trayIcon : renderIcon(size),
+}));
+
+fs.writeFileSync(path.join(assetsDir, 'icon-256.png'), icon256);
+fs.writeFileSync(path.join(assetsDir, 'icon-512.png'), icon512);
+fs.writeFileSync(path.join(assetsDir, 'tray-icon.png'), trayIcon);
+fs.writeFileSync(path.join(assetsDir, 'icon.ico'), encodeIco(icoFrames));
+console.log(
+  '[TokenMeter] 生成桌面端图标完成: assets/icon-256.png, assets/icon-512.png, assets/tray-icon.png, assets/icon.ico',
+);

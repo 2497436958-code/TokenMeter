@@ -1,12 +1,19 @@
 appId: dev.tokenmeter.app
 productName: TokenMeter
 copyright: Copyright © 2026 TokenMeter Contributors
+asar: true
+electronVersion: "45.7.0"
+npmRebuild: false
+nodeGypRebuild: false
+toolsets:
+  winCodeSign: "1.1.0"
 directories:
   output: ../../release
 files:
   - dist/**/*
   - assets/**/*
   - package.json
+  - "!node_modules/**/*"
 extraResources:
   - from: ../web/dist
     to: web-dist
@@ -15,7 +22,7 @@ extraResources:
   - from: assets
     to: assets
 win:
-  icon: assets/icon-256.png
+  icon: assets/icon.ico
   target:
     - target: nsis
       arch:
@@ -25,16 +32,28 @@ win:
         - x64
 nsis:
   oneClick: false
+  perMachine: false
   allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: TokenMeter
+  installerIcon: assets/icon.ico
+  uninstallerIcon: assets/icon.ico
+  installerHeaderIcon: assets/icon.ico
+  artifactName: "${productName}-Setup-${version}-${arch}.${ext}"
+portable:
+  artifactName: "${productName}-Portable-${version}-${arch}.${ext}"
 mac:
-  icon: assets/icon-256.png
+  icon: assets/icon-512.png
   category: public.app-category.developer-tools
   target:
     - dmg
     - zip
+  artifactName: "${productName}-${version}-${arch}.${ext}"
 linux:
-  icon: assets/icon-256.png
+  icon: assets/icon-512.png
   category: Development
   target:
     - AppImage
     - deb
+  artifactName: "${productName}-${version}-${arch}.${ext}"

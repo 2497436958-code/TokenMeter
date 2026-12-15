@@ -20,6 +20,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const AUTO_SYNC_INTERVAL_SEC = 30;
+const startHidden = process.argv.includes('--hidden');
 
 type DesktopLocale = 'zh' | 'en';
 
@@ -91,6 +92,30 @@ function getWindowTitle(loc: DesktopLocale): string {
 function saveDesktopMeta(metaPath: string, meta: DesktopMeta): void {
   fs.mkdirSync(path.dirname(metaPath), { recursive: true });
   fs.writeFileSync(metaPath, `${JSON.stringify(meta, null, 2)}\n`, 'utf8');
+}
+
+function migrateLegacyUserData(targetDir: string): void {
+  const legacyDir = path.join(app.getPath('appData'), '@token-meter', 'desktop');
+  if (path.resolve(legacyDir) === path.resolve(targetDir)) return;
+  const targetDb = path.join(targetDir, 'token-meter.db');
+  const legacyDb = path.join(legacyDir, 'token-meter.db');
+  if (fs.existsSync(targetDb) || !fs.existsSync(legacyDb)) return;
+
+  fs.mkdirSync(targetDir, { recursive: true });
+  const filesToMigrate = [
+    'token-meter.db',
+    'token-meter.db-wal',
+    'token-meter.db-shm',
+    'desktop-meta.json',
+    'collector-state.json',
+  ];
+  for (const file of filesToMigrate) {
+    const src = path.join(legacyDir, file);
+    const dst = path.join(targetDir, file);
+    if (fs.existsSync(src) && !fs.existsSync(dst)) {
+      fs.copyFileSync(src, dst);
+    }
+  }
 }
 
 function ensureLocalDevice(running: RunningServer, metaPath: string): DesktopMeta {
@@ -204,6 +229,22 @@ function updateTrayMenu(): void {
         void shell.openPath(app.getPath('userData'));
       },
     },
+    ...(app.isPackaged && (process.platform === 'win32' || process.platform === 'darwin')
+      ? [
+          {
+            label: isEn ? 'Launch at Login' : '开机自启动',
+            type: 'checkbox' as const,
+            checked: app.getLoginItemSettings({ args: ['--hidden'] }).openAtLogin,
+            click: (menuItem: Electron.MenuItem) => {
+              app.setLoginItemSettings({
+                openAtLogin: menuItem.checked,
+                args: ['--hidden'],
+              });
+              updateTrayMenu();
+            },
+          },
+        ]
+      : []),
     { type: 'separator' },
     {
       label: isEn ? 'Quit TokenMeter' : '退出 TokenMeter',
@@ -300,14 +341,17 @@ function showMainWindow(): void {
   mainWindow.focus();
 }
 
-function createWindow(port: number): void {
-  const iconPath = path.join(getAssetsDir(), 'icon-256.png');
+function createWindow(port: number, showOnCreate = true): void {
+  const icoPath = path.join(getAssetsDir(), 'icon.ico');
+  const pngPath = path.join(getAssetsDir(), 'icon-256.png');
+  const iconPath = process.platform === 'win32' && fs.existsSync(icoPath) ? icoPath : pngPath;
 
   mainWindow = new BrowserWindow({
     width: 1280,
     height: 840,
     minWidth: 920,
     minHeight: 640,
+    show: showOnCreate,
     title: getWindowTitle(currentLocale),
     autoHideMenuBar: true,
     icon: fs.existsSync(iconPath) ? iconPath : undefined,
@@ -347,6 +391,11 @@ function createTray(): void {
   updateTrayMenu();
 }
 
+app.setName('TokenMeter');
+if (process.platform === 'win32') {
+  app.setAppUserModelId('dev.tokenmeter.app');
+}
+
 const gotSingleInstanceLock = app.requestSingleInstanceLock();
 if (!gotSingleInstanceLock) {
   app.quit();
@@ -357,6 +406,7 @@ if (!gotSingleInstanceLock) {
 
   app.whenReady().then(async () => {
     const userData = app.getPath('userData');
+    migrateLegacyUserData(userData);
     const dbPath = process.env.DB_PATH || path.join(userData, 'token-meter.db');
     const metaPath = path.join(userData, 'desktop-meta.json');
 
@@ -400,7 +450,7 @@ if (!gotSingleInstanceLock) {
       }
     });
 
-    createWindow(server.port);
+    createWindow(server.port, !startHidden);
     createTray();
 
     void runLocalSync();

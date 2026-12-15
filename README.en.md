@@ -46,11 +46,13 @@ npm run build
 npm run desktop
 ```
 
-To package standalone desktop installers into `release/`:
+To download prebuilt desktop installers, visit [GitHub Releases](https://github.com/2497436958-code/TokenMeter/releases). To package standalone desktop installers into `release/` yourself:
 
 ```bash
 npm run desktop:dist
 ```
+
+Windows packaging produces both an NSIS installer (`TokenMeter-Setup-*.exe`) and a portable executable (`TokenMeter-Portable-*.exe`); macOS outputs `.dmg` / `.zip` and Linux outputs `.AppImage` / `.deb`. Packaged desktop builds also support **Launch at Login** (starts minimized to the system tray) from the tray menu.
 
 To run only the headless server (e.g., on a NAS or VPS):
 

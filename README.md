@@ -56,11 +56,13 @@ npm run desktop
 
 ### 3. 打包独立安装包（Windows / macOS / Linux）
 
+也可以直接前往 [GitHub Releases](https://github.com/2497436958-code/TokenMeter/releases) 下载预编译的桌面端安装包；如需自行构建：
+
 ```bash
 npm run desktop:dist
 ```
 
-安装包将输出到 `release/` 目录（Windows NSIS 安装包与便携版、macOS DMG/ZIP、Linux AppImage/DEB）。
+安装包将输出到 `release/` 目录（Windows 生成 `TokenMeter-Setup-*.exe` 安装程序与 `TokenMeter-Portable-*.exe` 便携版，macOS 生成 `.dmg` / `.zip`，Linux 生成 `.AppImage` / `.deb`）。打包后的桌面端托盘菜单支持 **「开机自启动」**（静默驻留托盘）。
 
 ### 4. 仅运行无头服务端（适合 NAS / VPS）
 
