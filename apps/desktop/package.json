@@ -1,9 +1,15 @@
 {
   "name": "@token-meter/desktop",
   "productName": "TokenMeter",
+  "desktopName": "tokenmeter.desktop",
   "version": "1.0.0",
   "description": "Multi-device AI token usage analytics desktop application",
   "author": "TokenMeter Contributors",
+  "homepage": "https://github.com/2497436958-code/TokenMeter#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/2497436958-code/TokenMeter.git"
+  },
   "private": true,
   "type": "module",
   "main": "dist/main.js",

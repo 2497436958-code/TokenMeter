@@ -7,6 +7,10 @@ npmRebuild: false
 nodeGypRebuild: false
 toolsets:
   winCodeSign: "1.1.0"
+publish:
+  - provider: github
+    owner: 2497436958-code
+    repo: TokenMeter
 directories:
   output: ../../release
 files:
@@ -51,9 +55,14 @@ mac:
     - zip
   artifactName: "${productName}-${version}-${arch}.${ext}"
 linux:
+  executableName: tokenmeter
+  maintainer: TokenMeter Contributors <noreply@tokenmeter.dev>
+  syncDesktopName: true
   icon: assets/icon-512.png
   category: Development
   target:
     - AppImage
     - deb
   artifactName: "${productName}-${version}-${arch}.${ext}"
+deb:
+  packageName: tokenmeter

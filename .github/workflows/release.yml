@@ -40,7 +40,6 @@ jobs:
       - name: Package Electron installers
         run: npm run dist -w @token-meter/desktop
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
 
       - name: Upload release artifacts
@@ -53,6 +52,6 @@ jobs:
             release/*.zip
             release/*.AppImage
             release/*.deb
-            release/*.yml
+            release/latest*.yml
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
